@@ -1,0 +1,71 @@
+import asyncio
+import base64
+import os
+import secrets
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+
+import aiosqlite
+
+
+def prepare(data: Path):
+    data.mkdir(mode=0o700, parents=True, exist_ok=True)
+    key = data / ".secret"
+    if not key.exists():
+        if (data / "app.db").exists():
+            raise RuntimeError("Missing .secret for existing database")
+        fd = os.open(key, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(base64.urlsafe_b64encode(secrets.token_bytes(32)))
+    if len(base64.b64decode(key.read_bytes(), altchars=b"-_", validate=True)) != 32:
+        raise RuntimeError("Invalid .secret")
+
+
+class Database:
+    def __init__(self, conn: aiosqlite.Connection):
+        self.conn = conn
+        self.writer = asyncio.Lock()
+
+    @classmethod
+    async def open(cls, data: Path):
+        await asyncio.to_thread(prepare, data)
+        conn = await aiosqlite.connect(data / "app.db")
+        try:
+            await conn.execute("PRAGMA busy_timeout=5000")
+            await conn.execute("PRAGMA journal_mode=WAL")
+            await conn.execute("PRAGMA foreign_keys=ON")
+            [(version,)] = await conn.execute_fetchall("PRAGMA user_version")
+            if version == 0:
+                path = Path(__file__).parent / "migrations" / "0001_base.sql"
+                await conn.executescript(await asyncio.to_thread(path.read_text, encoding="utf8"))
+            elif version != 1:
+                raise RuntimeError(f"Unsupported schema version: {version}")
+            return cls(conn)
+        except BaseException:
+            await conn.close()
+            raise
+
+    async def write[T](self, job: Callable[[aiosqlite.Connection], Awaitable[T]]) -> T:
+        # FIFO lock on top of aiosqlite's per-statement queue keeps transactions intact.
+        async with self.writer:
+            try:
+                await self.conn.execute("BEGIN IMMEDIATE")
+                result = await job(self.conn)
+                await self.conn.commit()
+                return result
+            except BaseException:
+                await self.conn.rollback()
+                raise
+
+    async def ready(self):
+        try:
+            return bool(
+                await self.conn.execute_fetchall(
+                    "SELECT 1 FROM app_user WHERE role='admin' AND enabled=1 LIMIT 1"
+                )
+            )
+        except (ValueError, aiosqlite.Error):
+            return False
+
+    async def close(self):
+        await self.conn.close()

@@ -1,0 +1,22 @@
+/data/
+.env*
+!.env.example
+.venv*/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+/backend/app/static/
+dist/
+build/
+test-results/
+playwright-report/
+*.log
+*.tsbuildinfo
+.DS_Store
+
+# Local reference archives
+/Docker与容器化部署.zip
+/LightRAG-1.5.7.zip
+/学习搭子开发资料/学习搭子开发资料.zip

@@ -1,0 +1,24 @@
+import { expect, test } from 'vitest'
+import { features } from './features'
+
+const plan: Record<string, number> = {
+  '/': 22, '/settings': 2, '/settings/data': 23, '/settings/members': 4,
+  '/login': 4, '/invite': 4, '/password-reset': 4, '/libraries': 3,
+  '/libraries/:id': 3, '/documents/:id/preview': 5, '/recycle': 13,
+  '/notes': 6, '/notes/:id': 6, '/search': 7, '/qa': 8, '/reader/:id': 9,
+  '/onboarding': 10, '/skills': 14, '/explain': 15, '/graph': 16,
+  '/mindmap': 17, '/quiz': 18, '/question-bank': 19, '/wrongbook': 19,
+  '/paths': 21, '/wechat': 25
+}
+
+test('each planned route maps to one feature and delivery phase', () => {
+  const entries = Object.entries(plan)
+  expect(features.length).toBeGreaterThanOrEqual(entries.length)
+  for (const [path, phase] of entries) {
+    const matches = features.filter(f => f.path === path)
+    expect(matches).toHaveLength(1)
+    expect(matches[0].phase).toBe(phase)
+    expect(matches[0].title).toBeTruthy()
+    expect(matches[0].description).toBeTruthy()
+  }
+})

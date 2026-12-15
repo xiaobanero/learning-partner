@@ -1,0 +1,22 @@
+import { defineConfig } from '@playwright/test'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const baseURL = 'http://127.0.0.1:18731'
+const data = mkdtempSync(join(tmpdir(), 'study-buddy-e2e-'))
+export default defineConfig({
+  testDir: './e2e',
+  use: { baseURL, screenshot: 'only-on-failure', channel: process.env.PLAYWRIGHT_CHANNEL },
+  webServer: [
+    {
+      command: 'python -m uvicorn stub_server:app --app-dir ../backend/tests --host 127.0.0.1 --port 18732 --no-access-log',
+      url: 'http://127.0.0.1:18732/health'
+    },
+    {
+      command: 'python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18731 --no-access-log',
+      env: { APP_DATA_DIR: data, ACCESS_MODE: 'local' },
+      url: baseURL + '/api/v1/health'
+    }
+  ]
+})
