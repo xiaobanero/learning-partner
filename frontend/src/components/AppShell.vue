@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { BookOpen, ChevronDown, LibraryBig, Menu, Monitor, Moon, PanelLeftClose,
+import { BookOpen, Menu, Monitor, Moon, PanelLeftClose,
   PanelLeftOpen, Search, X } from 'lucide-vue-next'
 import { groups } from '../router/features'
 import { isHealthy } from '../api/client'
 import { modelStatus, requestSettings } from '../api/settings'
 import FeatureIcon from './FeatureIcon.vue'
+import LibrarySwitcher from './LibrarySwitcher.vue'
 
 const route = useRoute()
 const collapsed = ref(false)
@@ -49,7 +50,7 @@ watch(() => route.path, async (_, old) => {
               :aria-expanded="!collapsed" @click="collapsed = !collapsed">
         <PanelLeftOpen v-if="collapsed" /><PanelLeftClose v-else />
       </button>
-      <button class="library" disabled title="待开发 · 阶段 03"><LibraryBig />选择知识库<ChevronDown /></button>
+      <LibrarySwitcher />
       <button class="command" disabled title="待开发 · 阶段 11"><Search />搜索或跳转<kbd>Ctrl K</kbd></button>
       <RouterLink class="status" to="/settings" :class="{ ready:modelStatus.ready }"
                   :title="modelStatus.title">模型</RouterLink>
@@ -63,6 +64,7 @@ watch(() => route.path, async (_, old) => {
         <section v-for="group in groups" :key="group.label">
           <h2>{{ group.label }}</h2>
           <RouterLink v-for="item in group.items" :key="item.path" :to="item.path"
+                      :class="{'router-link-active':item.path==='/libraries' && route.name==='知识库详情'}"
                       :title="item.title" :aria-label="item.title" @click="resetMenu">
             <FeatureIcon :path="item.path" /><span>{{ item.title }}</span>
           </RouterLink>

@@ -41,6 +41,36 @@ Windows 与 Linux 不共享虚拟环境。两端需要分别重新构建前端�
 - 如遇初始化失败，先确认数据目录可写、剩余空间充足、未被另一个实例占用。已有数据库缺少密钥时应停止并恢复配套的密钥和数据库。不要手动生成替代密钥。
 - 回退前停止服务，将整个数据目录保存到受控位置。需要恢复时使用匹配的应用版本和整套数据副本，另选目录验证，避免直接覆盖原件。请勿将密钥或真实数据放入 Git。
 
+## 阶段 03 多知识库管理
+
+从阶段 02 升级前，停止服务并备份数据目录，保留数据库与配套的 `.secret`。从已有的源码目录更新时按下文准备 Node 环境，运行 `npm --prefix frontend run build` 刷新静态文件，然后重启。首次启动会将数据库从版本 2 升到 3。核对原模型设置是否保留，打开[知识库](http://127.0.0.1:8000/libraries)检查列表。
+
+### 创建与切换
+
+1. 在[系统设置](http://127.0.0.1:8000/settings)填写 Embedding 服务的地址、模型名及密钥。测试并保存，确认页面显示探测到的维度。已有有效配置时直接使用。
+2. 在知识库页面创建「前端知识」和「考研英语」。新库的文档、片段和实体数均为零。在顶栏切换当前库，刷新检查选择。浏览器只保留当前库 ID，列表与名称从服务读取。
+3. 编辑名称和说明，检查顶栏和详情。新建一个临时库，先取消删除，再确认删除。旧链接应显示不可用，重新使用原名创建的库拥有新 ID。删除后保留旧目录与记录，阶段 13 才进行物理清理。
+
+### 索引参数变化
+
+系统设置的检索参数提供新库切块默认值。修改单个库的切块长度和重叠时，检查受影响的库与预估工作量。更换全局向量模型前先测试新模型。即使向量维度相同，模型变更也需要确认重建。取消时原配置保持有效。确认后可在详情对照当前和待重建参数。阶段 05 接通实际重建，阶段 23 接通按库导出。
+
+### 目录与回退
+
+每个知识库的工作区为 `data/rag/{kb_id}/`，原件存放于 `data/uploads/{kb_id}/`。改名不变更目录。不要根据库名手动移动文件。若需退回阶段 02，先停止服务、完整保存当前 v3 数据目录，然后用独立目录恢复升级前的 v2 备份和配套密钥，按原版本启动。v2 备份不包含升级后新建的库。保留 v3 目录供恢复使用。
+
+### 知识库接口
+
+| 请求 | 用法 |
+| --- | --- |
+| `GET /api/v1/kb` | 列出当前可访问的库。客户端根据列表校验本地保存的库 ID。 |
+| `POST /api/v1/kb` | 提交 `name`，可附 `description`、`chunk_size` 和 `overlap`。服务端生成 ID，成功返回 201。 |
+| `GET /api/v1/kb/{id}` | 读取统计与配置。`active` 为当前生效参数，`pending` 为待重建参数。 |
+| `PATCH /api/v1/kb/{id}` | 更新名称、说明或切块参数。收到 409 时先核对原因，只有响应包含受影响库且用户已确认重建时，才带 `confirm_rebuild: true` 重试。 |
+| `DELETE /api/v1/kb/{id}` | 将库标记为已删除。后续使用该 ID 读取或编辑返回 410。 |
+
+库名重复或缺少有效配置也可能返回 409。检查名称与向量模型后再提交。路径、统计、维度和模型版本由服务端维护。
+
 ## 阶段 02 升级与回退
 
 从阶段 01 升级前，停止正在使用该数据目录的服务，备份整个目录，包括隐藏的 `.secret`、数据库和可能存在的 WAL 文件。保留可运行的阶段 01 副本。按下文「自动验证」准备 Python 与 Node 环境。已有静态资源的本机安装需先执行以下命令，再用启动脚本启动。Compose 用户按上文重新构建。
@@ -144,10 +174,12 @@ npm --prefix frontend ci
 npm --prefix frontend exec -- playwright install chromium
 python -m pytest backend/tests/test_foundation.py
 python -m pytest backend/tests/test_settings.py
+python -m pytest backend/tests/test_libraries.py
 npm --prefix frontend run test -- src/router/features.test.ts
 npm --prefix frontend run test -- src/components/ModelSettingsForm.test.ts
 npm --prefix frontend run e2e -- e2e/phase-01.spec.ts
 npm --prefix frontend run e2e -- e2e/phase-02.spec.ts
+npm --prefix frontend run e2e -- e2e/phase-03.spec.ts
 ```
 
 公共回归可运行 `make check` 和 `make e2e`，或执行等价命令。E2E 脚本会自动构建前端，单独验证构建可运行 `npm --prefix frontend run build`。
@@ -159,4 +191,4 @@ npm --prefix frontend run test
 npm --prefix frontend run e2e
 ```
 
-Playwright 在回环端口 18731 启动测试应用，在 18732 启动离线流式替身，每次使用独立临时数据目录。先确认这两个端口空闲。无需提供模型密钥。测试失败截图见 `frontend/test-results/`。如本机已装 Edge，可设置 `PLAYWRIGHT_CHANNEL=msedge` 复现浏览器问题。
+Playwright 在回环端口 18731 启动基础与设置测试应用，在 18732 启动离线提供者，在 18733 启动知识库测试应用。两套应用使用各自的临时目录，避免设置变更互相影响。先确认这三个端口空闲。无需提供模型密钥。测试失败截图见 `frontend/test-results/`。如本机已装 Edge，可设置 `PLAYWRIGHT_CHANNEL=msedge` 复现浏览器问题。

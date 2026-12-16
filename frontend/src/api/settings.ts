@@ -57,7 +57,7 @@ export function servicePatch(saved: Partial<ServiceData>, key: string, clear: bo
 }
 
 export class SettingsError extends Error {
-  constructor(message: string, readonly libraries: string[] = []) { super(message) }
+  constructor(message: string, readonly libraries: string[] = [], readonly count = 0) { super(message) }
 }
 
 export async function requestSettings<T = Settings>(
@@ -69,7 +69,7 @@ export async function requestSettings<T = Settings>(
     })
     const body = await response.json()
     if (!response.ok || body.code !== 0) {
-      throw new SettingsError(body.message, body.data?.rebuild_required)
+      throw new SettingsError(body.message, body.data?.rebuild_required, body.data?.doc_count)
     }
     if (!path) updateStatus(body.data)
     return body.data

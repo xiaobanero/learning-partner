@@ -24,6 +24,18 @@ def ok(data):
     return {"code": 0, "message": "ok", "data": data}
 
 
+async def confirmation(request: Request, exc: ConfirmationRequired):
+    names, count = exc.args
+    return JSONResponse(
+        {
+            "code": 1002,
+            "message": "请确认索引参数变更",
+            "data": {"rebuild_required": names, "doc_count": count},
+        },
+        status_code=409,
+    )
+
+
 async def apply(request, service=None):
     try:
         if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
@@ -35,15 +47,6 @@ async def apply(request, service=None):
         if service:
             return ok(await settings.test(service, data))
         return ok(await settings.save(data))
-    except ConfirmationRequired as exc:
-        return JSONResponse(
-            {
-                "code": 1002,
-                "message": "更换向量配置需要重建索引",
-                "data": {"rebuild_required": exc.args[0]},
-            },
-            status_code=409,
-        )
     except InvalidSettings as exc:
         return error(422, 1001, str(exc))
     except ValidationError as exc:

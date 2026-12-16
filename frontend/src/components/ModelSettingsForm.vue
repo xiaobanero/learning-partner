@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import RebuildDialog from './RebuildDialog.vue'
 import { Bot, ChartNoAxesColumn, Check, Eye, EyeOff, Globe, PlugZap, Workflow } from 'lucide-vue-next'
 import { requestSettings, localTime, servicePatch, SettingsError,
   type Probe, type Service, type ServiceData, type Settings } from '../api/settings'
@@ -21,8 +22,7 @@ const busy = ref<'test'|'save'|null>(null)
 const error = ref('')
 const success = ref('')
 const check = ref<Probe>()
-const affected = ref<string[]>([])
-const confirm = ref(false)
+const impact = ref<SettingsError>()
 const dirty = computed(() => !!key.value || clear.value ||
   JSON.stringify(draft.value) !== JSON.stringify(props.saved))
 const tested = computed(() => check.value?.last_test_at ?? (!dirty.value && props.saved.last_test_at))
@@ -35,12 +35,12 @@ const available = computed(() => {
 watch([draft, key, clear], () => {
   success.value = error.value = ''
   check.value = undefined
-  affected.value = []
-  confirm.value = false
+  impact.value = undefined
 }, {deep:true, flush:'sync'})
 
-async function run(action:'test'|'save') {
+async function run(action:'test'|'save', confirmed = false) {
   if (busy.value) return
+  impact.value = undefined
   const patch = servicePatch(draft.value, key.value, clear.value)
   busy.value = action
   success.value = error.value = ''
@@ -49,11 +49,10 @@ async function run(action:'test'|'save') {
       check.value = undefined
       const result = await requestSettings<Probe>('/test/'+props.service,'POST',patch)
       check.value = result
-      affected.value = result.rebuild_required ?? []
       success.value = '连接成功'
     } else {
       const data = await requestSettings('', 'PUT', {
-        [props.service]: patch, confirm_rebuild:confirm.value
+        [props.service]: patch, confirm_rebuild:confirmed
       })
       key.value = ''
       clear.value = visible.value = false
@@ -63,8 +62,8 @@ async function run(action:'test'|'save') {
     }
   } catch (failure) {
     if (failure instanceof SettingsError) {
-      error.value = failure.message
-      if (failure.libraries.length) affected.value = failure.libraries
+      if (failure.libraries.length) impact.value = failure
+      else error.value = failure.message
     }
   } finally { busy.value = null }
 }
@@ -124,9 +123,9 @@ async function run(action:'test'|'save') {
           </select></label>
         </template>
       </div>
-      <label v-if="affected.length" class="check warning">
-        <input v-model="confirm" type="checkbox" />我知道需要重建索引（{{ affected.join('、') }}）
-      </label>
+      <p v-if="check?.rebuild_required?.length" class="warning">
+        保存前需确认索引变更，涉及 {{ check.rebuild_required.join('、') }}。
+      </p>
     </fieldset>
     <div class="actions">
       <div class="feedback" aria-live="polite">
@@ -138,9 +137,13 @@ async function run(action:'test'|'save') {
       <button type="button" class="secondary" :disabled="!!busy || !available" @click="run('test')">
         <PlugZap />{{ busy === 'test' ? '测试中…' : '测试连接' }}
       </button>
-      <button class="primary" :disabled="!!busy || (!!affected.length && !confirm) || (!dirty && !check)">
+      <button class="primary" :disabled="!!busy || (!dirty && !check)">
         {{ busy === 'save' ? '保存中…' : '保存' }}
       </button>
     </div>
+    <Teleport v-if="impact" to="body">
+      <RebuildDialog :names="impact.libraries" :count="impact.count"
+        @cancel="impact=undefined" @confirm="run('save',true)" />
+    </Teleport>
   </form>
 </template>

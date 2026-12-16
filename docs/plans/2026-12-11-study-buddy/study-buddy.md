@@ -20,7 +20,7 @@
 
 | 开始前先看 | 操作 |
 | --- | --- |
-| 当前进度 | 阶段 01 和[阶段 02](phase-02-model-settings.md#验收记录) 已通过手动验收。03–26 未启动。 |
+| 当前进度 | 阶段 01–03 已通过手动验收。阶段 04–26 未启动。 |
 | 每阶段如何验收 | 打开对应文件的「手动验收」，核对角色、样本、入口和失败时应看到的结果，再按[签收规则](#执行和手动确认)记录决定。 |
 | 跨阶段功能 | 用[联动表](#跨阶段联动验收)区分本阶段已交付部分和后续要补验的动作。后续阶段未接通前不得签收整项。 |
 | 最终交付 | [阶段 26](phase-26-release-acceptance.md) 对照 PRD §11 重演全部场景，核验 [Success Criteria](#success-criteria)。 |
@@ -54,9 +54,11 @@
 **File:** [phase-03-knowledge-bases.md](phase-03-knowledge-bases.md)
 **Goal:** 交付知识库的增删改查、独立工作目录、当前库切换和模型快照。资料导入由阶段 05 接入。
 **Tasks:** 2
-**Status:** Not Started
+**Status:** Done
+**Completion:** √
 **需求对应** · F-01
-**手动验收** · 待确认
+**手动验收** · 通过
+**技术验收** · 2026-12-16 通过 69 项自动化测试、数据库升级与回退演练、三种屏宽下的浏览器检查。[验收记录与截图](phase-03-knowledge-bases.md#验收记录)
 
 ### Phase 4: 公网邀请与逐库访问控制
 **File:** [phase-04-access-control.md](phase-04-access-control.md)

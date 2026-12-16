@@ -208,13 +208,12 @@ def test_failure_redacted_and_no_stale_status(client, provider):
     ]
 
 
-def test_confirm_embedding_rebuild_preserves_original_settings(app, client, provider, local_data):
+def test_confirm_embedding_rebuild_preserves_original_settings(app, client, provider):
     assert client.post(ROOT + "/test/embedding", json=MODEL).is_success
     client.put(ROOT, json={"embedding": MODEL})
-    with closing(sqlite3.connect(local_data / "app.db")) as db:
-        db.execute("CREATE TABLE kb(id TEXT,name TEXT,embedding_model TEXT,deleted_at TEXT)")
-        db.execute("INSERT INTO kb VALUES ('a','示例库','example',NULL)")
-        db.commit()
+    kb = client.post("/api/v1/kb", json={"name": "示例库"})
+    assert kb.status_code == 201
+    uid = kb.json()["data"]["id"]
     app.state.settings.transport = httpx.MockTransport(
         lambda req: httpx.Response(200, json={"data": [{"embedding": [1, 2]}]})
     )
@@ -225,7 +224,7 @@ def test_confirm_embedding_rebuild_preserves_original_settings(app, client, prov
     saved = client.put(ROOT, json={"embedding": {}, "confirm_rebuild": True})
     assert saved.json()["data"]["embedding"]["dimension"] == 2
     assert saved.json()["data"]["rebuild_required"] == ["示例库"]
-    assert app.state.settings.get_model_snapshot("a").embedding.dimension == 3
+    assert app.state.settings.get_model_snapshot(uid).embedding.dimension == 3
     assert client.put(ROOT, json={"embedding": {"model": "other"}}).status_code == 409
 
 

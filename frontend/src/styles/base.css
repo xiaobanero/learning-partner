@@ -113,7 +113,18 @@ h3 { font-size: 16px; margin-bottom: 8px; }
   .brand { font-size: 16px; gap: 6px; }
   main { padding: 16px; }
 }
-@media(max-width: 360px) {
-  .library { display: none; }
-  header button:last-child { margin-left: auto; }
+.kb-dialog {
+  width: min(460px, calc(100% - 32px)); padding: 26px; border: none; border-radius: 16px;
+  color: inherit; box-shadow: 0 24px 80px #0e234f30; overflow-wrap: anywhere;
 }
+.kb-dialog::backdrop { background: #10203e61; }
+.kb-dialog h2 { display: flex; align-items: center; gap: 8px; font-size: 19px; margin-bottom: 18px; }
+.kb-dialog p { font-size: 14px; color: var(--subtle); margin: 10px 0; line-height: 1.7; }
+.kb-dialog [role=alert] { color: #a43117; }
+.kb-dialog footer { display: flex; justify-content: flex-end; gap: 14px; margin-top: 22px; }
+.kb-primary {
+  background: var(--action); color: white; padding: 10px 16px; gap: 6px;
+  font-size: 14px; border-radius: 8px; white-space: nowrap;
+}
+.kb-primary:not(:disabled):hover { color: white; background: #164fc2; }
+.kb-dialog button:disabled { opacity: .55; }

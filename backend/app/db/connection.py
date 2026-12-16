@@ -35,7 +35,7 @@ class Database:
             await conn.execute("PRAGMA journal_mode=WAL")
             await conn.execute("PRAGMA foreign_keys=ON")
             [(version,)] = await conn.execute_fetchall("PRAGMA user_version")
-            migrations = ("0001_base.sql", "0002_settings.sql")
+            migrations = ("0001_base.sql", "0002_settings.sql", "0003_libraries.sql")
             if not 0 <= version <= len(migrations):
                 raise RuntimeError(f"Unsupported schema version: {version}")
             for migration in migrations[version:]:

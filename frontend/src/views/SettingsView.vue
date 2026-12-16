@@ -73,7 +73,7 @@ onMounted(load)
         </template>
       </div>
       <p v-if="saved.rebuild_required.length" class="warning">
-        待重建索引 · {{ saved.rebuild_required.join('、') }}。当前仍使用原模型，立即重建将在阶段 05 开放。
+        待重建索引 · {{ saved.rebuild_required.join('、') }}。当前仍使用原索引参数，立即重建将在阶段 05 开放。
       </p>
       <ModelSettingsForm v-for="service in services" :key="service"
         v-show="tab === (service === 'tavily' ? '联网' : '模型')"

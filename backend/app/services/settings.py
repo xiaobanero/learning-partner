@@ -10,6 +10,7 @@ from cryptography.fernet import Fernet
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 from app.core import timezone
+from app.db.repositories import kb
 from app.services.model_clients import probe
 
 SERVICES = ("llm", "embedding", "rerank", "tavily")
@@ -172,6 +173,7 @@ class Settings:
         self.logger = logger
         self.active = Snapshot()
         self.pinned = {}
+        self.chunks = {}
         self.probes = {}
         self.lock = asyncio.Lock()
         self.transport = None
@@ -200,26 +202,24 @@ class Settings:
             "SELECT kb_id, active_json FROM pending_embedding"
         ):
             self.pinned[uid] = Embedding.model_validate(self.decode(json.loads(value)))
+        for uid, size, overlap in await self.db.conn.execute_fetchall(
+            "SELECT id,chunk_size,chunk_overlap FROM kb WHERE deleted_at IS NULL"
+        ):
+            self.chunks[uid] = (size, overlap)
         self.logger.setLevel(self.active.system.log_level)
 
     def get_model_snapshot(self, kb_id=None):
-        if kb_id in self.pinned:
-            return self.active.model_copy(update={"embedding": self.pinned[kb_id]})
-        return self.active
-
-    async def libraries(self):
-        if not await self.db.conn.execute_fetchall(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='kb'"
-        ):
-            return {}
-        rows = await self.db.conn.execute_fetchall(
-            "SELECT id,name,embedding_model FROM kb WHERE deleted_at IS NULL"
+        if kb_id is None:
+            return self.active
+        size, overlap = self.chunks[kb_id]
+        return self.active.model_copy(
+            update={
+                "embedding": self.pinned.get(kb_id, self.active.embedding),
+                "retrieval": self.active.retrieval.model_copy(
+                    update={"chunk_size": size, "overlap": overlap}
+                ),
+            }
         )
-        return {
-            uid: name
-            for uid, name, model in rows
-            if uid in self.pinned or model == self.active.embedding.model
-        }
 
     async def public(self):
         data = self.active.model_dump()
@@ -230,7 +230,9 @@ class Settings:
                 data[name]["api_key"] = "sk-****" + (value[-4:] if len(value) > 4 else "")
         data["tavily"]["enabled"] = bool(self.active.tavily.api_key)
         data["rebuild_required"] = [
-            name for uid, name in (await self.libraries()).items() if uid in self.pinned
+            row["name"]
+            for row in await kb.read(self.db.conn)
+            if row["id"] in self.pinned or row["pending_size"] is not None
         ]
         return data
 
@@ -270,7 +272,10 @@ class Settings:
                 isinstance(item, Embedding)
                 and checked.fingerprint() != start.embedding.fingerprint()
             ):
-                result = {**result, "rebuild_required": list((await self.libraries()).values())}
+                result = {
+                    **result,
+                    "rebuild_required": [row["name"] for row in await kb.read(self.db.conn)],
+                }
             # A preview never changes a saved credential or switches a live index.
             if item == getattr(start, name) and not result.get("rebuild_required"):
                 await self._save({name: {}})
@@ -299,9 +304,14 @@ class Settings:
         pinned = self.pinned.copy()
         changed = new.embedding.fingerprint() != self.active.embedding.fingerprint()
         if changed:
-            libraries = await self.libraries()
+            rows = await kb.read(self.db.conn)
+            libraries = [row["id"] for row in rows]
             if libraries and not confirm:
-                raise ConfirmationRequired(list(libraries.values()))
+                raise ConfirmationRequired(
+                    [row["name"] for row in rows], sum(row["doc_count"] for row in rows)
+                )
+            if libraries and not new.embedding.dimension:
+                raise InvalidSettings("请先测试向量模型并确认向量维度")
             for uid in libraries:
                 original = pinned.get(uid, self.active.embedding)
                 if original.fingerprint() == new.embedding.fingerprint():
@@ -320,6 +330,7 @@ class Settings:
             )
             if changed:
                 for uid in libraries:
+                    await conn.execute("UPDATE kb SET updated_at=? WHERE id=?", (stamp, uid))
                     if uid in pinned:
                         await conn.execute(
                             "INSERT OR REPLACE INTO pending_embedding VALUES (?,?,?)",
