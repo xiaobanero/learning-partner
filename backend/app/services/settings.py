@@ -103,6 +103,7 @@ class Retrieval(Options):
     overlap: int = Field(default=120, ge=0)
     rrf_k: int = Field(default=60, gt=0)
     bm25: bool = True
+    vector_only: bool = False
 
     @model_validator(mode="after")
     def validate_chunk(self):
@@ -116,6 +117,7 @@ class System(Options):
     language: Literal["zh-CN", "en-US"] = "zh-CN"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     upload_limit_mb: int = Field(default=100, gt=0)
+    suggest_tags: bool = False
 
     @field_validator("timezone")
     @classmethod
@@ -243,8 +245,8 @@ class Settings:
             "embedding": {"model", "batch_size", "dimension"},
             "rerank": {"model", "top_n"},
             "tavily": {"max_results", "search_depth"},
-            "retrieval": {"threshold", "chunk_size", "overlap", "rrf_k", "bm25"},
-            "system": {"timezone", "language", "log_level", "upload_limit_mb"},
+            "retrieval": {"threshold", "chunk_size", "overlap", "rrf_k", "bm25", "vector_only"},
+            "system": {"timezone", "language", "log_level", "upload_limit_mb", "suggest_tags"},
         }
         return {
             "title": f"学习搭子设置（{zone}）",

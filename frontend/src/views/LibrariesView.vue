@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, ArrowRight, BookMarked, Download, FileText, Files, Layers3, Network,
-  Pencil, Plus, Trash2, Upload, X } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, BookMarked, Download, FileText, Layers3, Network,
+  Pencil, Plus, Trash2, X } from 'lucide-vue-next'
 import { requestLibraries, LibraryError, type Library } from '../api/libraries'
 import { localTime, requestSettings } from '../api/settings'
 import { useAuth } from '../stores/auth'
 import { useLibraries } from '../stores/libraries'
 import RebuildDialog from '../components/RebuildDialog.vue'
+import LibraryDocumentsView from './LibraryDocumentsView.vue'
 
 const store = useLibraries()
 const auth = useAuth()
@@ -157,10 +158,7 @@ async function submit(confirmed=false) {
           <RouterLink v-if="!detail" :to="'/libraries/'+item.id">进入<ArrowRight /></RouterLink>
         </footer>
       </article>
-      <section v-if="detail" class="documents">
-        <div class="row"><h2>文档</h2><button disabled><Upload />导入资料</button></div>
-        <Files /><p>文档导入与管理待开发 · 阶段 05</p>
-      </section>
+      <LibraryDocumentsView v-if="detail" :library-id="detail" />
     </div>
 
     <dialog ref="modal" class="kb-dialog" :aria-label="mode+'知识库'"

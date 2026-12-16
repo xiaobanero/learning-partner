@@ -54,3 +54,9 @@ async def delete(request: Request, uid: str):
     await require_admin(request)
     await request.app.state.libraries.delete(uid)
     return ok(None)
+
+
+@router.post("/{uid}/reindex")
+async def reindex(request: Request, uid: str):
+    actor = await require_admin(request)
+    return ok(await request.app.state.documents.reindex(actor, uid))

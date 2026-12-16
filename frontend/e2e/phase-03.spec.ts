@@ -58,7 +58,7 @@ test('empty state, creation, duplicate, switch, edit, delete and stale deep link
   await articles.filter({hasText:'英语'}).getByRole('link',{name:'进入'}).click()
   await expect(page.locator('h1')).toHaveText('英语')
   const old = page.url()
-  await expect(page.locator('main')).toContainText('待开发')
+  await expect(page.locator('main')).toContainText('上传文件')
   await current.selectOption({label:'前端知识'})
   await expect(page.locator('h1')).toHaveText('前端知识')
   await page.reload()

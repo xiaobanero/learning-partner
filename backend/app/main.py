@@ -9,14 +9,16 @@ from starlette.exceptions import HTTPException
 
 from .api.csrf import CsrfGuard
 from .api.deps import resolve
-from .api.v1 import auth, kb, members, settings
+from .api.v1 import auth, docs, kb, members, settings
 from .core.clock import Clock
 from .core.config import APP_DIR, access_mode, data_directory, public_base_url
 from .core.errors import error, http_error
 from .core.logging import start_log
 from .db.connection import Database
+from .rag.engine import storage_health
 from .services.access import Access, AccessDenied
 from .services.auth import Auth, AuthError
+from .services.documents import DocumentError, Documents
 from .services.libraries import Libraries, LibraryError
 from .services.settings import ConfirmationRequired, Settings
 
@@ -45,7 +47,12 @@ def create_app(static: Path | None = None) -> FastAPI:
                 app.state.settings = Settings(db, (data / ".secret").read_bytes(), logger)
                 await app.state.settings.load()
                 app.state.libraries = Libraries(data, app.state.settings)
-                yield
+                app.state.documents = Documents(data, app.state.settings, app.state.access)
+                await app.state.documents.recover()
+                try:
+                    yield
+                finally:
+                    await app.state.documents.stop_workers()
             finally:
                 for handler in logger.handlers[:]:
                     logger.removeHandler(handler)
@@ -59,24 +66,24 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.add_exception_handler(AuthError, auth_error)
     app.add_exception_handler(AccessDenied, access_denied)
     app.add_exception_handler(LibraryError, kb.library_error)
+    app.add_exception_handler(DocumentError, document_error)
     app.add_exception_handler(ConfirmationRequired, settings.confirmation)
     app.include_router(auth.router)
     app.include_router(members.router)
     app.include_router(settings.router)
     app.include_router(kb.router)
+    app.include_router(docs.router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):
         if not await app.state.db.ready():
             return error(503, 5001, "数据库不可用")
-        if access_mode() == "local":
-            return {"code": 0, "message": "ok", "data": {"db": "ok"}}
         try:
             actor = await resolve(request)
         except AuthError:
             actor = None
-        if actor and actor.role == "admin":
-            return {"code": 0, "message": "ok", "data": {"db": "ok"}}
+        if access_mode() == "local" or (actor and actor.role == "admin"):
+            return {"code": 0, "message": "ok", "data": storage_health(data)}
         return {"code": 0, "message": "ok", "data": {}}
 
     app.mount("/assets", StaticFiles(directory=bundle / "assets"), name="assets")
@@ -99,3 +106,7 @@ async def auth_error(request: Request, exc: AuthError):
 
 async def access_denied(request: Request, exc: AccessDenied):
     return error(404, 2004, "资源不存在")
+
+
+async def document_error(request: Request, exc: DocumentError):
+    return error(exc.status, 1001 if exc.status == 422 else 1000, exc.message)

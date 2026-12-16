@@ -38,7 +38,9 @@ def test_defaults_and_missing_config(client):
         "overlap": 120,
         "rrf_k": 60,
         "bm25": True,
+        "vector_only": False,
     }
+    assert data["system"]["suggest_tags"] is False
     for name in ("llm", "embedding", "rerank", "tavily"):
         assert client.post(f"{ROOT}/test/{name}", json={}).status_code == 422
 

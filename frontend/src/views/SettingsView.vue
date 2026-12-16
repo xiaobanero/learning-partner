@@ -4,6 +4,8 @@ import { Download, SlidersHorizontal, Settings2 } from 'lucide-vue-next'
 import ModelSettingsForm from '../components/ModelSettingsForm.vue'
 import PasswordForm from '../components/PasswordForm.vue'
 import { requestSettings, type Settings } from '../api/settings'
+import { requestLibraries, type Library } from '../api/libraries'
+import { reindexLibrary } from '../api/documents'
 import { useAuth } from '../stores/auth'
 
 const auth = useAuth()
@@ -17,6 +19,7 @@ const system = ref<Settings['system']>()
 const error = ref('')
 const message = ref('')
 const saving = ref(false)
+const rebuilding = ref(false)
 const zones = ['Asia/Shanghai','UTC','Asia/Tokyo','Asia/Hong_Kong','Europe/London','America/New_York']
 const advanced = computed(() => tab.value==='检索')
 watch([system,retrieval,tab], () => { error.value = message.value = '' }, { deep:true, flush:'sync' })
@@ -29,6 +32,25 @@ async function load() {
     retrieval.value = {...data.retrieval}
     system.value = {...data.system}
   } catch (failure) { error.value = (failure as Error).message }
+}
+
+async function rebuildNow() {
+  if (!saved.value || rebuilding.value) return
+  rebuilding.value = true
+  error.value = message.value = ''
+  try {
+    const libraries = await requestLibraries<Library[]>()
+    const names = new Set(saved.value.rebuild_required)
+    for (const item of libraries) {
+      if (names.has(item.name)) await reindexLibrary(item.id)
+    }
+    message.value = '已开始重建'
+    await load()
+  } catch (failure) {
+    error.value = (failure as Error).message
+  } finally {
+    rebuilding.value = false
+  }
 }
 
 async function saveOptions() {
@@ -85,7 +107,8 @@ onMounted(async () => {
         </template>
       </div>
       <p v-if="saved.rebuild_required.length" class="warning">
-        待重建索引 · {{ saved.rebuild_required.join('、') }}。当前仍使用原索引参数，立即重建将在阶段 05 开放。
+        待重建索引 · {{ saved.rebuild_required.join('、') }}。当前仍使用原索引参数。
+        <button type="button" :disabled="rebuilding" @click="rebuildNow">立即重建</button>
       </p>
       <ModelSettingsForm v-for="service in services" :key="service"
         v-show="tab === (service === 'tavily' ? '联网' : '模型')"
@@ -103,6 +126,7 @@ onMounted(async () => {
               <label>切块长度（字符）<input v-model.number="retrieval.chunk_size" type="number" min="1" required /></label>
               <label>重叠长度（字符）<input v-model.number="retrieval.overlap" type="number" min="0" required /></label>
               <label class="check"><input type="checkbox" v-model="retrieval.bm25" />启用 BM25 关键词检索</label>
+              <label class="check"><input type="checkbox" v-model="retrieval.vector_only" />仅向量模式</label>
             </div>
             <p class="hint">当前阈值 {{ saved.retrieval.threshold.toFixed(2) }} · 评分验证将在阶段 08 开放</p>
           </template>
@@ -119,6 +143,7 @@ onMounted(async () => {
                 <option v-for="level in ['DEBUG','INFO','WARNING','ERROR']" :key="level">{{ level }}</option>
               </select></label>
               <label>上传大小上限（MB）<input v-model.number="system.upload_limit_mb" type="number" min="1" required /></label>
+              <label class="check"><input type="checkbox" v-model="system.suggest_tags" />使用模型补充标签</label>
             </div>
             <p class="hint">当前时区 {{ saved.system.timezone }} · 主题切换将在阶段 20 开放</p>
           </template>

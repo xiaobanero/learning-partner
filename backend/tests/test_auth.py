@@ -128,7 +128,7 @@ def test_fresh_database_has_access_tables(local_data, static):
     with TestClient(create_app(static)):
         pass
     with closing(sqlite3.connect(local_data / "app.db")) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (4,)
+        assert db.execute("PRAGMA user_version").fetchone() == (5,)
         names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         columns = {row[1] for row in db.execute("PRAGMA table_info(access_event)")}
     assert {
@@ -161,7 +161,7 @@ def test_public_boots_after_init_and_refuses_silent_rotation(monkeypatch, local_
         assert health.json() == {"code": 0, "message": "ok", "data": {}}
         logs = (local_data / "logs" / "app.log").read_text(encoding="utf8")
         assert any(
-            json.loads(line).get("schema") == 4 and json.loads(line).get("mode") == "public"
+            json.loads(line).get("schema") == 5 and json.loads(line).get("mode") == "public"
             for line in logs.splitlines()
         )
 
@@ -251,7 +251,7 @@ def test_login_sets_secure_cookies_and_hides_which_field_failed(monkeypatch, loc
         assert raw not in response.text
         assert raw not in stored_text(local_data)
         health = client.get("/api/v1/health")
-        assert health.json()["data"] == {"db": "ok"}
+        assert health.json()["data"] == {"db": "ok", "vdb": "missing", "graph": "missing"}
 
 
 def test_cookie_writes_require_matching_origin_and_csrf(monkeypatch, static):
