@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Request
 
-from app.api.v1.settings import ok, require_admin
+from app.api.deps import require_admin, require_user
+from app.api.v1.settings import ok
 from app.core.errors import error
 from app.services.libraries import LibraryError
 
-router = APIRouter(prefix="/api/v1/kb", dependencies=[Depends(require_admin)])
+router = APIRouter(prefix="/api/v1/kb")
 
 
 async def library_error(request: Request, exc: LibraryError):
@@ -24,25 +25,32 @@ async def payload(request: Request):
 
 @router.get("")
 async def read_all(request: Request):
-    return ok(await request.app.state.libraries.list())
+    actor = await require_user(request)
+    return ok(await request.app.state.libraries.visible(actor))
 
 
 @router.post("", status_code=201)
 async def create(request: Request):
+    await require_admin(request)
     return ok(await request.app.state.libraries.save(await payload(request)))
 
 
 @router.get("/{uid}")
 async def read(request: Request, uid: str):
+    actor = await require_user(request)
+    if actor.role != "admin":
+        await request.app.state.access.require_library(actor, uid)
     return ok(await request.app.state.libraries.get(uid))
 
 
 @router.patch("/{uid}")
 async def edit(request: Request, uid: str):
+    await require_admin(request)
     return ok(await request.app.state.libraries.save(await payload(request), uid))
 
 
 @router.delete("/{uid}")
 async def delete(request: Request, uid: str):
+    await require_admin(request)
     await request.app.state.libraries.delete(uid)
     return ok(None)

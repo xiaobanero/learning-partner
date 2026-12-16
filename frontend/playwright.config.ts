@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const baseURL = 'http://127.0.0.1:18731'
 const data = mkdtempSync(join(tmpdir(), 'study-buddy-e2e-'))
@@ -22,6 +23,12 @@ export default defineConfig({
       command: 'python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18731 --no-access-log',
       env: { APP_DATA_DIR: data, ACCESS_MODE: 'local', TAVILY_BASE_URL: 'http://127.0.0.1:18732' },
       url: baseURL + '/api/v1/health'
+    },
+    {
+      command: 'python -m tests.serve_public',
+      cwd: join(fileURLToPath(new URL('.', import.meta.url)), '../backend'),
+      url: 'https://127.0.0.1:18734/api/v1/health',
+      ignoreHTTPSErrors: true
     }
   ]
 })

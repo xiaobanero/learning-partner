@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 from datetime import UTC, datetime
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
@@ -22,8 +23,8 @@ def start_log(data: Path) -> logging.Logger:
                 "time": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
                 "event": "started",
                 "data_dir": str(data),
-                "schema": 3,
-                "mode": "local",
+                "schema": 4,
+                "mode": os.environ.get("ACCESS_MODE", "local"),
             },
             ensure_ascii=False,
         )

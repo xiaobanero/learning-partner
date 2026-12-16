@@ -1,6 +1,7 @@
 /data/
 .env*
 !.env.example
+!docker/.env.public.example
 .venv*/
 __pycache__/
 *.egg-info/

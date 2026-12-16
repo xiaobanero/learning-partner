@@ -75,6 +75,16 @@ class Libraries:
         async with self.settings.lock:
             return [self.export(row) for row in await kb.read(self.db.conn)]
 
+    async def visible(self, actor):
+        rows = await self.list()
+        if actor.role == "admin":
+            return rows
+        granted = await self.db.conn.execute_fetchall(
+            "SELECT kb_id FROM kb_member WHERE user_id=?", (actor.id,)
+        )
+        allowed = {row[0] for row in granted}
+        return [row for row in rows if row["id"] in allowed]
+
     async def _read(self, uid):
         rows = await kb.read(self.db.conn, uid)
         if not rows:

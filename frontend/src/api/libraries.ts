@@ -1,3 +1,5 @@
+import { csrfHeaders } from './client'
+
 export interface IndexConfig {
   embedding_model:string
   provider_version:string
@@ -29,7 +31,9 @@ export class LibraryError extends Error {
 export async function requestLibraries<T = Library[]>(id='', method='GET', data?:unknown):Promise<T> {
   try {
     const response = await fetch('/api/v1/kb'+(id ? '/'+encodeURIComponent(id) : ''), {
-      method, cache:'no-store', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
+      method, cache:'no-store',
+      headers:{'Content-Type':'application/json', ...csrfHeaders()},
+      body: data === undefined ? undefined : JSON.stringify(data)
     })
     const body = await response.json()
     if (!response.ok || body.code !== 0) {

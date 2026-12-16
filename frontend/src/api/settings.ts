@@ -2,6 +2,7 @@ import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
 import timezone from 'dayjs/plugin/timezone'
 import { ref } from 'vue'
+import { csrfHeaders } from './client'
 
 dayjs.extend(utc)
 dayjs.extend(timezone)
@@ -65,7 +66,9 @@ export async function requestSettings<T = Settings>(
 ): Promise<T> {
   try {
     const response = await send('/api/v1/settings'+path, {
-      method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
+      method,
+      headers:{'Content-Type':'application/json', ...csrfHeaders()},
+      body: data === undefined ? undefined : JSON.stringify(data)
     })
     const body = await response.json()
     if (!response.ok || body.code !== 0) {

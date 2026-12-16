@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { requestLibraries, type Library } from '../api/libraries'
+import { useAuth } from './auth'
 
 const key = 'study-buddy.libraryId'
 
@@ -11,6 +12,7 @@ export const useLibraries = defineStore('libraries', () => {
   const loading = ref(true)
   const error = ref('')
   const notice = ref('')
+  const denied = ref(false)
   let version = 0
 
   function select(id:string) {
@@ -21,14 +23,20 @@ export const useLibraries = defineStore('libraries', () => {
 
   async function refresh(requested?:string) {
     const ticket = ++version
+    const auth = useAuth()
+    if (!auth.ready) await auth.load().catch(() => { auth.ready = true })
     try {
       const rows = await requestLibraries()
       if (ticket !== version) return
       items.value = rows
       error.value = ''
+      denied.value = false
       const id = requested || localStorage.getItem(key) || ''
       if (id && !rows.some(row => row.id===id)) {
-        notice.value = '该知识库已不可用，请选择其他知识库。'
+        if (auth.mode === 'public' && auth.user?.role !== 'admin') {
+          notice.value = '访问受限'
+          denied.value = true
+        } else notice.value = '该知识库已不可用，请选择其他知识库。'
         select('')
         return false
       }
@@ -48,5 +56,5 @@ export const useLibraries = defineStore('libraries', () => {
     items.value = items.value.filter(item=>item.id!==id)
     if (selected.value===id) select('')
   }
-  return { items, current, loading, error, notice, refresh, forget }
+  return { items, current, loading, error, notice, denied, refresh, forget }
 })

@@ -1,6 +1,6 @@
 # 学习搭子 · 本机运行与验收手册
 
-打开 [学习搭子](http://127.0.0.1:8000/) 后，从左侧系统设置进入[模型与系统设置](http://127.0.0.1:8000/settings)。当前以本机管理员身份操作，启动无需模型密钥。公网登录与成员权限将在阶段 04 接入，当前请只在本机运行。
+打开 [学习搭子](http://127.0.0.1:8000/) 后，从左侧系统设置进入[模型与系统设置](http://127.0.0.1:8000/settings)。本机模式以管理员身份操作，启动无需模型密钥。公网模式的启动、初始化和端口检查见下文「公网模式」。
 
 ## 快速启动
 
@@ -152,6 +152,38 @@ inspect_sample
 
 5. 分别用独立数据目录重启 Windows、Linux 脚本。对每个目录核对服务可用、管理员 ID 和迁移版本稳定。签收步骤见[阶段 01 计划](plans/2026-12-11-study-buddy/phase-01-foundation.md)。
 
+## 公网模式
+
+公网入口只发布 HTTPS。FastAPI 服务名是 `study-buddy`，不映射主机端口，只在 Compose 网络里监听 8000。Caddy 服务名是 `caddy`，发布 443，并在 80 上把请求永久跳转到 HTTPS。反向代理到 `study-buddy:8000`，并立即刷新响应，便于以后的问答流通过。域名、公开地址和证书邮箱都来自环境文件，配置文件里不写死域名或证书。
+
+口令至少 8 个字符，不能为空，也不能只含空白。登录失败不会说明用户名是否存在。邀请默认 24 小时，会话默认 7 天，重置链接默认 24 小时。
+
+下面的顺序使用独立数据目录。不要把下面的命令指向项目里的 `data/` 演示目录。
+
+1. 复制 `docker/.env.public.example` 为 `docker/.env.public`。这个本地文件已被 Git 忽略。把 `PUBLIC_HOST` 改成实例域名，把 `PUBLIC_BASE_URL` 改成对应的 `https://` 地址，并填写 `ACME_EMAIL`。把 `APP_DATA_DIR` 改成本次验收专用的绝对路径。
+2. 先构建镜像，再在同一个数据卷上初始化管理员。初始化不会另建管理员，已有口令时会拒绝静默覆盖。
+
+```bash
+docker compose --env-file docker/.env.public -f docker/compose.public.yaml build study-buddy
+docker compose --env-file docker/.env.public -f docker/compose.public.yaml run --rm study-buddy python -m app.cli init-admin
+```
+
+3. 需要更换管理员口令时，在启动前执行 `python -m app.cli reset-admin-password`。它替换同一管理员的口令，并注销该管理员已有的 Web 会话。两条命令都直接打开数据库，不依赖已经运行的网站。
+4. 再启动公网配置：
+
+```bash
+docker compose --env-file docker/.env.public -f docker/compose.public.yaml up -d --build
+```
+
+5. 用浏览器打开 `PUBLIC_BASE_URL`，确认证书有效且能进入登录页。在主机上确认只有 Caddy 发布了 `443` 和用于跳转的 `80`，`study-buddy` 没有主机端口。可以从公网地址访问登录页，但不能直接访问 FastAPI 端口。
+6. 配置能否被 Compose 解析，可以用示例文件检查：
+
+```bash
+docker compose --env-file docker/.env.public.example -f docker/compose.public.yaml config --quiet
+```
+
+真实公网 DNS 和受信任证书需要在目标环境手工验收。本机若没有公网域名，不能把这一步标成已完成。
+
 ## 自动验证
 
 激活独立 Python 3.12 虚拟环境并确认 Node 20 在 PATH 中。Windows PowerShell 可先在当前终端执行以下命令。若采用常规安装，只需确保相应版本已在 PATH 中。
@@ -191,4 +223,4 @@ npm --prefix frontend run test
 npm --prefix frontend run e2e
 ```
 
-Playwright 在回环端口 18731 启动基础与设置测试应用，在 18732 启动离线提供者，在 18733 启动知识库测试应用。两套应用使用各自的临时目录，避免设置变更互相影响。先确认这三个端口空闲。无需提供模型密钥。测试失败截图见 `frontend/test-results/`。如本机已装 Edge，可设置 `PLAYWRIGHT_CHANNEL=msedge` 复现浏览器问题。
+Playwright 在回环端口 18731 启动基础与设置测试应用，在 18732 启动离线提供者，在 18733 启动知识库测试应用，在 18734 启动独立的公网 HTTPS 测试应用。各应用使用各自的临时目录，避免设置变更互相影响。先确认这些端口空闲。无需提供模型密钥。公网测试在系统临时目录生成证书，不写入仓库。测试失败截图见 `frontend/test-results/`。如本机已装 Edge，可设置 `PLAYWRIGHT_CHANNEL=msedge` 复现浏览器问题。

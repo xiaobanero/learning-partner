@@ -41,10 +41,14 @@ export const features = [
   feature('/reader/:id', '对照阅读', 9, '在原文旁对照笔记、问答与讲解。'),
   feature('/recycle', '回收站', 13, '查看、还原或清理最近删除的资料。'),
   feature('/settings/data', '数据管理', 23, '导入、导出和迁移知识库数据。'),
-  feature('/settings/members', '成员管理', 4, '发出邀请，按知识库配置访问权限。'),
-  feature('/login', '账号登录', 4, '使用受邀账号访问已授权的知识库。'),
-  feature('/invite', '接受邀请', 4, '通过管理员邀请激活账号。'),
-  feature('/password-reset', '重置密码', 4, '通过一次性链接更新登录密码。'),
+  feature('/settings/members', '成员管理', 4, '发出邀请，按知识库配置访问权限。', undefined,
+    () => import('../views/MemberSettingsView.vue')),
+  feature('/login', '账号登录', 4, '使用受邀账号访问已授权的知识库。', undefined,
+    () => import('../views/LoginView.vue')),
+  feature('/invite', '接受邀请', 4, '通过管理员邀请激活账号。', undefined,
+    () => import('../views/InviteView.vue')),
+  feature('/password-reset', '重置密码', 4, '通过一次性链接更新登录密码。', undefined,
+    () => import('../views/PasswordResetView.vue')),
   feature('/onboarding', '首启向导', 10, '配置学习模型并导入第一份资料。')
 ]
 

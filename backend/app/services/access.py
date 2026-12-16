@@ -1,0 +1,148 @@
+from uuid import uuid4
+
+from app.db.repositories import kb
+from app.services.auth import AuthError
+from app.services.libraries import LibraryError
+
+RECORD_TYPES = ("notes", "qa", "explanations", "mindmaps", "practice", "paths")
+
+
+class AccessDenied(Exception):
+    pass
+
+
+class AccessStopped(Exception):
+    pass
+
+
+def filter_member_records(rows, owner_id, kb_id=None, record_type=None):
+    selected = []
+    for row in rows:
+        if row.get("owner_id") != owner_id:
+            continue
+        if kb_id and row.get("kb_id") != kb_id:
+            continue
+        if record_type and row.get("type") != record_type:
+            continue
+        selected.append(row)
+    return selected
+
+
+class Access:
+    def __init__(self, db, clock):
+        self.db = db
+        self.clock = clock
+
+    async def _grant(self, user_id, kb_id):
+        rows = await self.db.conn.execute_fetchall(
+            "SELECT 1 FROM kb_member WHERE user_id=? AND kb_id=?", (user_id, kb_id)
+        )
+        return bool(rows)
+
+    async def require_library(self, actor, kb_id):
+        rows = await kb.read(self.db.conn, kb_id)
+        if actor.role == "admin":
+            if not rows:
+                raise LibraryError(404, "知识库不存在")
+            if rows[0]["deleted_at"]:
+                raise LibraryError(410, "知识库已删除，无法访问")
+            return rows[0]
+        if not rows or rows[0]["deleted_at"] or not await self._grant(actor.id, kb_id):
+            raise AccessDenied()
+        return rows[0]
+
+    async def require_owner(self, actor, owner_id, kb_id):
+        if actor.id != owner_id:
+            raise AccessDenied()
+        return await self.require_library(actor, kb_id)
+
+    async def recheck(self, actor, kb_id):
+        try:
+            await self.require_library(actor, kb_id)
+        except (AccessDenied, LibraryError):
+            raise AccessStopped from None
+
+    async def _event(self, conn, actor_id, target_id, kb_id, action, stamp):
+        await conn.execute(
+            """INSERT INTO access_event
+               (id, actor_id, target_user_id, kb_id, action, created_at)
+               VALUES (?,?,?,?,?,?)""",
+            (uuid4().hex, actor_id, target_id, kb_id, action, stamp),
+        )
+
+    async def set_libraries(self, actor, member_id, library_ids):
+        if not isinstance(library_ids, list) or any(not isinstance(item, str) for item in library_ids):
+            raise AuthError(422, "请提交知识库列表")
+        desired = list(dict.fromkeys(library_ids))
+        stamp = self.clock.stamp()
+
+        async def job(conn):
+            rows = await conn.execute_fetchall("SELECT role FROM app_user WHERE id=?", (member_id,))
+            if not rows or rows[0][0] != "member":
+                raise AccessDenied()
+            for kb_id in desired:
+                found = await conn.execute_fetchall(
+                    "SELECT deleted_at FROM kb WHERE id=?", (kb_id,)
+                )
+                if not found or found[0][0]:
+                    raise AccessDenied()
+            current = {
+                row[0]
+                for row in await conn.execute_fetchall(
+                    "SELECT kb_id FROM kb_member WHERE user_id=?", (member_id,)
+                )
+            }
+            wanted = set(desired)
+            for kb_id in current - wanted:
+                await conn.execute(
+                    "DELETE FROM kb_member WHERE kb_id=? AND user_id=?", (kb_id, member_id)
+                )
+                await self._event(conn, actor.id, member_id, kb_id, "revoke", stamp)
+            for kb_id in wanted - current:
+                await conn.execute(
+                    """INSERT INTO kb_member (kb_id, user_id, granted_by, granted_at)
+                       VALUES (?,?,?,?)""",
+                    (kb_id, member_id, actor.id, stamp),
+                )
+                await self._event(conn, actor.id, member_id, kb_id, "grant", stamp)
+
+        await self.db.write(job)
+
+    async def set_enabled(self, actor, member_id, enabled):
+        if not isinstance(enabled, bool):
+            raise AuthError(422, "请指定是否启用")
+        stamp = self.clock.stamp()
+
+        async def job(conn):
+            rows = await conn.execute_fetchall("SELECT role FROM app_user WHERE id=?", (member_id,))
+            if not rows or rows[0][0] != "member":
+                raise AccessDenied()
+            await conn.execute(
+                "UPDATE app_user SET enabled=? WHERE id=?", (int(enabled), member_id)
+            )
+            if not enabled:
+                await conn.execute(
+                    """UPDATE auth_session SET revoked_at=?
+                       WHERE user_id=? AND revoked_at IS NULL""",
+                    (stamp, member_id),
+                )
+                await self._event(conn, actor.id, member_id, None, "disable", stamp)
+
+        await self.db.write(job)
+
+    async def member_records(self, member_id, kb_id, record_type):
+        rows = await self.db.conn.execute_fetchall(
+            "SELECT 1 FROM app_user WHERE id=? AND role='member'", (member_id,)
+        )
+        if not rows:
+            raise AccessDenied()
+        if record_type is not None and record_type not in RECORD_TYPES:
+            raise AuthError(422, "记录类型无效")
+        if kb_id:
+            found = await self.db.conn.execute_fetchall("SELECT 1 FROM kb WHERE id=?", (kb_id,))
+            if not found:
+                raise AccessDenied()
+        payload = {kind: [] for kind in RECORD_TYPES}
+        if record_type:
+            payload[record_type] = filter_member_records([], member_id, kb_id, record_type)
+        return payload

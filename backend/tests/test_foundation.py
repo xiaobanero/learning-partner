@@ -49,19 +49,13 @@ def test_shell(static):
         assert client.get("/assets/file.js").text == "const app = 1"
 
 
-def test_public_rejected(monkeypatch, static):
-    monkeypatch.setenv("ACCESS_MODE", "public")
-    with pytest.raises(ValueError, match="ACCESS_MODE"):
-        create_app(static)
-
-
 def test_data_persists_and_logs_are_sanitized(local_data, static):
     def snapshot():
         with TestClient(create_app(static)) as client:
             client.get("/qa?token=do-not-record")
             with closing(sqlite3.connect(local_data / "app.db")) as db:
                 assert db.execute("pragma journal_mode").fetchone() == ("wal",)
-                assert db.execute("pragma user_version").fetchone() == (3,)
+                assert db.execute("pragma user_version").fetchone() == (4,)
                 [(admin,)] = db.execute("select id from app_user where role='admin'")
                 secret = (local_data / ".secret").read_bytes()
                 assert len(secret) == 44
@@ -71,7 +65,7 @@ def test_data_persists_and_logs_are_sanitized(local_data, static):
     assert snapshot() == previous
     logs = (local_data / "logs" / "app.log").read_text(encoding="utf8")
     assert "do-not-record" not in logs and previous[1].decode() not in logs
-    assert any(json.loads(line).get("schema") == 3 and json.loads(line).get("mode") == "local"
+    assert any(json.loads(line).get("schema") == 4 and json.loads(line).get("mode") == "local"
                for line in logs.splitlines())
 
 

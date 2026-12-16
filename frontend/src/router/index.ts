@@ -1,5 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuth } from '../stores/auth'
 import { features } from './features'
+
+const openPaths = new Set(['/login', '/invite', '/password-reset'])
 
 const placeholder = () => import('../views/PlaceholderView.vue')
 
@@ -15,6 +18,14 @@ export const router = createRouter({
     })),
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ]
+})
+
+router.beforeEach(async to => {
+  const auth = useAuth()
+  if (!auth.ready) {
+    try { await auth.load() } catch { auth.ready = true }
+  }
+  if (auth.mode === 'public' && !auth.user && !openPaths.has(to.path)) return '/login'
 })
 
 router.afterEach(to => { document.title = String(to.name) + ' · 学习搭子' })

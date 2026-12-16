@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { BookOpen, Menu, Monitor, Moon, PanelLeftClose,
   PanelLeftOpen, Search, X } from 'lucide-vue-next'
 import { groups } from '../router/features'
 import { isHealthy } from '../api/client'
+import { useAuth } from '../stores/auth'
 import { modelStatus, requestSettings } from '../api/settings'
 import FeatureIcon from './FeatureIcon.vue'
 import LibrarySwitcher from './LibrarySwitcher.vue'
 
 const route = useRoute()
+const auth = useAuth()
+const modeLabel = computed(() => auth.mode === 'public' ? '公网模式' : '本机模式')
 const collapsed = ref(false)
 const menuOpen = ref(false)
 const menuButton = ref<HTMLButtonElement>()
@@ -26,7 +29,10 @@ async function toggleMenu(open: boolean) {
 onMounted(async () => {
   narrow.addEventListener('change', resetMenu)
   offline.value = !(await isHealthy())
-  if (!offline.value && route.path !== '/settings') void requestSettings().catch(() => undefined)
+  if (!auth.ready) await auth.load().catch(() => undefined)
+  if (!offline.value && auth.isAdmin && route.path !== '/settings') {
+    void requestSettings().catch(() => undefined)
+  }
 })
 onUnmounted(() => narrow.removeEventListener('change', resetMenu))
 watch(() => route.path, async (_, old) => {
@@ -70,7 +76,7 @@ watch(() => route.path, async (_, old) => {
           </RouterLink>
         </section>
       </nav>
-      <div class="mode" title="本机模式"><Monitor /><span>本机模式</span></div>
+      <div class="mode" :title="modeLabel"><Monitor /><span>{{ modeLabel }}</span></div>
     </aside>
     <main ref="content" tabindex="-1" :inert="menuOpen">
       <p v-if="offline" role="alert">本机服务不可用，请检查服务后刷新页面。</p>

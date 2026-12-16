@@ -1,21 +1,11 @@
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
-from starlette.exceptions import HTTPException
 
+from app.api.deps import require_admin
 from app.core.errors import error
 from app.services.model_clients import ProviderError
 from app.services.settings import ConfirmationRequired, InvalidSettings
-
-
-async def require_admin(request: Request):
-    # Local mode has a single implicit identity. Stage 04 replaces it with the session.
-    rows = await request.app.state.db.conn.execute_fetchall(
-        "SELECT role,enabled FROM app_user WHERE username='admin'"
-    )
-    if rows != [("admin", 1)]:
-        raise HTTPException(403)
-
 
 router = APIRouter(prefix="/api/v1/settings", dependencies=[Depends(require_admin)])
 

@@ -5,10 +5,13 @@ import { ArrowLeft, ArrowRight, BookMarked, Download, FileText, Files, Layers3, 
   Pencil, Plus, Trash2, Upload, X } from 'lucide-vue-next'
 import { requestLibraries, LibraryError, type Library } from '../api/libraries'
 import { localTime, requestSettings } from '../api/settings'
+import { useAuth } from '../stores/auth'
 import { useLibraries } from '../stores/libraries'
 import RebuildDialog from '../components/RebuildDialog.vue'
 
 const store = useLibraries()
+const auth = useAuth()
+const member = computed(() => auth.user?.role === 'member')
 const route = useRoute()
 const router = useRouter()
 const detail = computed(()=>String(route.params.id || ''))
@@ -85,10 +88,14 @@ async function submit(confirmed=false) {
         <h1>知识库</h1>
         <p v-if="store.items.length">共 {{ store.items.length }} 个知识库</p>
       </div>
-      <button class="kb-primary" :disabled="busy" @click="open('新建')"><Plus />新建知识库</button>
+      <button v-if="!member" class="kb-primary" :disabled="busy" @click="open('新建')"><Plus />新建知识库</button>
     </div>
     <RouterLink v-else class="return" to="/libraries"><ArrowLeft />全部知识库</RouterLink>
-    <p v-if="store.notice" role="alert">{{ store.notice }}</p>
+    <p v-if="store.notice === '访问受限'" role="alert">
+      访问受限
+      <button type="button" @click="store.notice = ''">返回知识库</button>
+    </p>
+    <p v-else-if="store.notice" role="alert">{{ store.notice }}</p>
     <div v-if="store.error" role="alert">
       {{ store.error }}<button @click="store.refresh(detail)">重新加载</button>
     </div>
@@ -109,8 +116,9 @@ async function submit(confirmed=false) {
           <path d="M33 102h134M163 27v14m-7-7h14M24 59v8m-4-4h8"/>
         </g>
       </svg>
-      <h2>还没有知识库</h2>
-      <p>按学习主题新建知识库，每个库都有独立的资料和索引。</p>
+      <h2>{{ member ? '暂无可访问的知识库' : '还没有知识库' }}</h2>
+      <p v-if="member">请联系管理员授予知识库。</p>
+      <p v-else>按学习主题新建知识库，每个库都有独立的资料和索引。</p>
     </section>
     <div v-else class="catalog" :class="{detail}">
       <article v-for="item in shown" :key="item.id" :aria-label="item.name"

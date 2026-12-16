@@ -2,8 +2,11 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { Download, SlidersHorizontal, Settings2 } from 'lucide-vue-next'
 import ModelSettingsForm from '../components/ModelSettingsForm.vue'
+import PasswordForm from '../components/PasswordForm.vue'
 import { requestSettings, type Settings } from '../api/settings'
+import { useAuth } from '../stores/auth'
 
+const auth = useAuth()
 const tabs = ['模型','检索','联网','微信','系统','数据','成员'] as const
 const links: Record<string,string> = { 微信:'/wechat', 数据:'/settings/data', 成员:'/settings/members' }
 const tab = ref<string>('模型')
@@ -51,11 +54,20 @@ async function saveOptions() {
   finally { saving.value = false }
 }
 
-onMounted(load)
+onMounted(async () => {
+  if (!auth.ready) await auth.load().catch(() => undefined)
+  if (auth.isAdmin) await load()
+})
 </script>
 
 <template>
   <div class="page settings">
+    <template v-if="auth.ready && !auth.isAdmin">
+      <h1>系统设置</h1>
+      <p role="alert">成员不能修改模型设置。</p>
+      <PasswordForm v-if="auth.mode === 'public'" />
+    </template>
+    <template v-else>
     <div class="page-heading">
       <h1>系统设置</h1>
       <a v-if="saved" class="secondary" href="/api/v1/settings/export" download="settings.json"
@@ -118,6 +130,8 @@ onMounted(load)
           <button class="primary" :disabled="saving">{{ saving ? '保存中…' : '保存' }}</button>
         </div>
       </form>
+      <PasswordForm v-if="auth.mode === 'public' && auth.user" />
+    </template>
     </template>
   </div>
 </template>

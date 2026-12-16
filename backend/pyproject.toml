@@ -7,7 +7,8 @@ name = "study-buddy"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
 dependencies = ["fastapi>=0.120,<1", "aiosqlite>=0.21,<1", "uvicorn>=0.37,<1",
-                "httpx>=0.28,<1", "tzdata>=2025.1", "cryptography>=46"]
+                "httpx>=0.28,<1", "tzdata>=2025.1", "cryptography>=46",
+                "argon2-cffi>=23,<26"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "pytest-asyncio>=1,<2", "ruff>=0.13,<1"]

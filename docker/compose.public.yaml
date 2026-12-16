@@ -1,0 +1,47 @@
+name: study-buddy-public
+services:
+  study-buddy:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        NODE_IMAGE: "${NODE_IMAGE:-${IMAGE_PREFIX:-}node:20-bookworm-slim}"
+        PYTHON_IMAGE: "${PYTHON_IMAGE:-${IMAGE_PREFIX:-}python:3.12-slim-bookworm}"
+    expose:
+      - "8000"
+    volumes:
+      - type: bind
+        source: ${APP_DATA_DIR:-../data}
+        target: /app/data
+    environment:
+      ACCESS_MODE: public
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
+      TZ: ${TZ:-Asia/Shanghai}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).close()"]
+      start_period: 10s
+      interval: 10s
+      timeout: 5s
+      retries: 3
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2}
+    depends_on:
+      - study-buddy
+    ports:
+      - "443:443"
+      - "80:80"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - type: bind
+        source: ./Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+volumes:
+  caddy-data:
+  caddy-config:
