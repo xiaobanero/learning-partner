@@ -20,7 +20,7 @@
 
 | 开始前先看 | 操作 |
 | --- | --- |
-| 当前进度 | [阶段 01](phase-01-foundation.md) 已通过手动验收。02–26 未启动。 |
+| 当前进度 | 阶段 01 和[阶段 02](phase-02-model-settings.md#验收记录) 已通过手动验收。03–26 未启动。 |
 | 每阶段如何验收 | 打开对应文件的「手动验收」，核对角色、样本、入口和失败时应看到的结果，再按[签收规则](#执行和手动确认)记录决定。 |
 | 跨阶段功能 | 用[联动表](#跨阶段联动验收)区分本阶段已交付部分和后续要补验的动作。后续阶段未接通前不得签收整项。 |
 | 最终交付 | [阶段 26](phase-26-release-acceptance.md) 对照 PRD §11 重演全部场景，核验 [Success Criteria](#success-criteria)。 |
@@ -44,9 +44,11 @@
 **File:** [phase-02-model-settings.md](phase-02-model-settings.md)
 **Goal:** 交付可热更新的 LLM、Embedding、Rerank、Tavily 与时区配置，自检结果可供其他模块直接使用。
 **Tasks:** 2
-**Status:** Not Started
+**Status:** Done
+**Completion:** √
 **需求对应** · F-06
-**手动验收** · 待确认
+**手动验收** · 通过
+**技术验收** · 2026-12-15 通过 47 项自动测试。2026-12-16 增补 DeepSeek 自检开关测试，39 项后端回归及真实 DeepSeek 连通测试通过。[验收记录与截图](phase-02-model-settings.md#验收记录)
 
 ### Phase 3: 多知识库管理
 **File:** [phase-03-knowledge-bases.md](phase-03-knowledge-bases.md)

@@ -32,3 +32,23 @@ async def complete(body: dict):
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(events(), media_type="text/event-stream")
+
+
+@app.post("/v1/embeddings")
+async def embed(body: dict):
+    return {"data": [{"embedding": [0.25, 0.75, 0.5]} for _ in body["input"]]}
+
+
+@app.post("/v1/rerank")
+async def rerank(body: dict):
+    return {
+        "results": [
+            {"index": i, "relevance_score": 0.8 if i == 0 else 0.2}
+            for i, _ in enumerate(body["documents"])
+        ]
+    }
+
+
+@app.post("/search")
+async def search(body: dict):
+    return {"results": [{"title": body["query"]}]}

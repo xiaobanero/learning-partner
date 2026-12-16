@@ -35,11 +35,12 @@ class Database:
             await conn.execute("PRAGMA journal_mode=WAL")
             await conn.execute("PRAGMA foreign_keys=ON")
             [(version,)] = await conn.execute_fetchall("PRAGMA user_version")
-            if version == 0:
-                path = Path(__file__).parent / "migrations" / "0001_base.sql"
-                await conn.executescript(await asyncio.to_thread(path.read_text, encoding="utf8"))
-            elif version != 1:
+            migrations = ("0001_base.sql", "0002_settings.sql")
+            if not 0 <= version <= len(migrations):
                 raise RuntimeError(f"Unsupported schema version: {version}")
+            for migration in migrations[version:]:
+                path = Path(__file__).parent / "migrations" / migration
+                await conn.executescript(await asyncio.to_thread(path.read_text, encoding="utf8"))
             return cls(conn)
         except BaseException:
             await conn.close()

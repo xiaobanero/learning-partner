@@ -7,10 +7,12 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
+from .api.v1.settings import router
 from .core.config import APP_DIR, data_directory
 from .core.errors import error, http_error
 from .core.logging import start_log
 from .db.connection import Database
+from .services.settings import Settings
 
 
 def create_app(static: Path | None = None) -> FastAPI:
@@ -23,6 +25,8 @@ def create_app(static: Path | None = None) -> FastAPI:
         try:
             logger = await asyncio.to_thread(start_log, data)
             try:
+                app.state.settings = Settings(db, (data / ".secret").read_bytes(), logger)
+                await app.state.settings.load()
                 yield
             finally:
                 for handler in logger.handlers[:]:
@@ -33,6 +37,7 @@ def create_app(static: Path | None = None) -> FastAPI:
 
     app = FastAPI(lifespan=lifespan, openapi_url=None)
     app.add_exception_handler(HTTPException, http_error)
+    app.include_router(router)
 
     @app.get("/api/v1/health")
     async def health():

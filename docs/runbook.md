@@ -1,6 +1,6 @@
-# 学习搭子 · 阶段 01 运行手册
+# 学习搭子 · 本机运行与验收手册
 
-本阶段交付本机应用、基础数据库、导航和功能占位。打开 [学习搭子](http://127.0.0.1:8000/) 后可浏览模块、查看预定开发阶段。首页「工作台」标记为阶段 22。当前无需登录、配置模型或录入任何密钥。请勿将服务转发到公网。
+打开 [学习搭子](http://127.0.0.1:8000/) 后，从左侧系统设置进入[模型与系统设置](http://127.0.0.1:8000/settings)。当前以本机管理员身份操作，启动无需模型密钥。公网登录与成员权限将在阶段 04 接入，当前请只在本机运行。
 
 ## 快速启动
 
@@ -41,7 +41,60 @@ Windows 与 Linux 不共享虚拟环境。两端需要分别重新构建前端�
 - 如遇初始化失败，先确认数据目录可写、剩余空间充足、未被另一个实例占用。已有数据库缺少密钥时应停止并恢复配套的密钥和数据库。不要手动生成替代密钥。
 - 回退前停止服务，将整个数据目录保存到受控位置。需要恢复时使用匹配的应用版本和整套数据副本，另选目录验证，避免直接覆盖原件。请勿将密钥或真实数据放入 Git。
 
-## 手动验收
+## 阶段 02 升级与回退
+
+从阶段 01 升级前，停止正在使用该数据目录的服务，备份整个目录，包括隐藏的 `.secret`、数据库和可能存在的 WAL 文件。保留可运行的阶段 01 副本。按下文「自动验证」准备 Python 与 Node 环境。已有静态资源的本机安装需先执行以下命令，再用启动脚本启动。Compose 用户按上文重新构建。
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
+
+首次启动时数据库从版本 1 升至 2，保留本机管理员和配套密钥。切勿把新库直接交给旧版程序。需要回退应用时，停止当前服务，保留升级后的数据，在新目录恢复升级前的整套副本，将旧版的 `APP_DATA_DIR` 指向恢复目录后启动。核对健康接口和管理员记录。旧副本不含升级后新增的设置。
+
+只想撤销一次配置修改时，可在设置页按上一份 `settings.json` 重新填写参数，复核原模型、地址与维度。文件没有密钥，需单独录入。配置导出不能代替完整的数据备份。
+
+## 阶段 02 使用与验收
+
+1. 打开[系统设置](http://127.0.0.1:8000/settings)。在「模型」填写服务根地址、模型标识和密钥。例如使用以 `/v1` 结尾的兼容接口时，地址填写至 `/v1`，不用再附加下表中的路径。只向自己信任的服务输入密钥。
+2. 分别测试和保存。测试会向所填服务发送少量请求，保存后新任务使用新配置。刷新核对密钥掩码，未修改时无需再次输入。更换服务地址时如提示重新输入，请使用新服务的密钥。联网可选，清除 Tavily 密钥并保存即可关闭。
+3. 在「检索」将相关度阈值依次改为 0.09、0.30 和 0.91，只有 0.30 可以保存。切块长度必须大于重叠。检索和上传等参数供后续业务模块读取。
+4. 在「系统」切换 `Asia/Shanghai` 和 `UTC` 后分别导出配置，核对标题和时间。浏览器按本地时区显示同一条成功记录。以 UTC 09:30 为例，浏览器在上海显示 17:30。单独改变应用时区不会改变这条记录的页面时间。
+
+| 服务 | 自检请求 | 成功时检查的内容 |
+| --- | --- | --- |
+| LLM | `/chat/completions` | 最多生成 5 个 token，有非空正文 |
+| Embedding | `/embeddings` | 单句返回非空数值向量，记录维度 |
+| Rerank | `/rerank` | 两句各返回一个 0–1 的相关度分数 |
+| Tavily | `/search` | 用固定搜索词和搜索参数测试，响应含结果列表 |
+
+自检成功只说明接口满足本次请求的格式要求。知识库联动在阶段 03 复验，索引重建在阶段 05 接通，相关度校准在阶段 08 验证。空环境不展示示例库。
+
+### 不使用真实密钥的本机演示
+
+先完成下文的环境安装和前端构建。在项目根目录打开两个 PowerShell 窗口。第一个只在本机提供演示接口。
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn stub_server:app --app-dir backend/tests --host 127.0.0.1 --port 18742 --no-access-log
+```
+
+在第二个窗口启动独立验收实例，使用新的临时目录，Tavily 请求也指向演示接口。
+
+```powershell
+$env:APP_DATA_DIR = Join-Path $env:TEMP ("study-buddy-review-" + [guid]::NewGuid())
+$env:TAVILY_BASE_URL = 'http://127.0.0.1:18742'
+.\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --app-dir backend --host 127.0.0.1 --port 18740 --no-access-log
+```
+
+进入[离线验收页](http://127.0.0.1:18740/settings)。前三组 Base URL 均填 `http://127.0.0.1:18742/v1`，模型名称可填 `demo`，四组密钥均填 `demo-only`。向量测试应返回 3 维。在地址末尾追加 `/unknown`，应能看到 404 提示。两个窗口分别按 Ctrl+C 停止，再关闭窗口，避免演示地址影响实际配置。演示实例使用模拟结果，真实使用请从常规启动脚本进入 8000 端口。
+
+### 配置接口
+
+本机管理员可在 `/api/v1/settings` 用 GET 读取掩码配置，用 PUT 提交要更新的分组和字段。不传 `api_key` 保留原值，传 `null` 清除。变更地址后请重新输入密钥。服务端整体校验通过才写入。POST `/api/v1/settings/test/{service}` 接收该服务的草稿字段，服务名为 `llm`、`embedding`、`rerank` 或 `tavily`。测试未保存的草稿不会自动替换当前配置。
+
+GET `/api/v1/settings/export` 下载 `settings.json`，只导出白名单中的模型参数、检索和系统字段，省略服务地址及所有密钥。恢复时需另行填写地址和密钥。长任务开始时调用 `app.state.settings.get_model_snapshot(kb_id)` 并持有该快照。已关联旧索引的库在重建前保留原向量配置。
+
+## 阶段 01 基础回归
 
 建议在独立终端使用全新目录。PowerShell 可设置 `$env:APP_DATA_DIR = Join-Path $env:TEMP ("study-buddy-" + [guid]::NewGuid())`。Bash 可执行 `export APP_DATA_DIR="$(mktemp -d)"`。关闭终端后该变量即失效，重用目录请先保存实际路径。
 
@@ -90,8 +143,11 @@ python -m pip check
 npm --prefix frontend ci
 npm --prefix frontend exec -- playwright install chromium
 python -m pytest backend/tests/test_foundation.py
+python -m pytest backend/tests/test_settings.py
 npm --prefix frontend run test -- src/router/features.test.ts
+npm --prefix frontend run test -- src/components/ModelSettingsForm.test.ts
 npm --prefix frontend run e2e -- e2e/phase-01.spec.ts
+npm --prefix frontend run e2e -- e2e/phase-02.spec.ts
 ```
 
 公共回归可运行 `make check` 和 `make e2e`，或执行等价命令。E2E 脚本会自动构建前端，单独验证构建可运行 `npm --prefix frontend run build`。

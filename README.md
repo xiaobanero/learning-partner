@@ -1,6 +1,6 @@
 # 学习搭子
 
-个人知识库与 AI 学习助手。阶段 01 的项目基座和功能占位已通过手动验收。后续业务功能按 26 阶段计划逐步实现。
+个人知识库与 AI 学习助手。阶段 01 和 02 已通过手动验收。在[系统设置](http://127.0.0.1:8000/settings)中可配置和测试模型、调整检索参数、设置联网服务及系统时区。
 
 ## 启动
 
@@ -13,6 +13,7 @@
 - [需求文档](学习搭子-项目需求文档.md)
 - [26 阶段开发计划](docs/plans/2026-12-11-study-buddy/study-buddy.md)
 - [阶段 01 验收记录与截图](docs/plans/2026-12-11-study-buddy/phase-01-foundation.md#验收记录)
+- [阶段 02 验收与联动范围](docs/plans/2026-12-11-study-buddy/phase-02-model-settings.md)
 - [运行与测试手册](docs/runbook.md)
 
 代码包含 Vue 前端、FastAPI 后端、SQLite 初始化及迁移、自动化测试和 Docker 配置。依赖目录、运行数据、密钥及本地参考 ZIP 包不纳入版本控制。

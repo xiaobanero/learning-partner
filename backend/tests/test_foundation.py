@@ -61,7 +61,7 @@ def test_data_persists_and_logs_are_sanitized(local_data, static):
             client.get("/qa?token=do-not-record")
             with closing(sqlite3.connect(local_data / "app.db")) as db:
                 assert db.execute("pragma journal_mode").fetchone() == ("wal",)
-                assert db.execute("pragma user_version").fetchone() == (1,)
+                assert db.execute("pragma user_version").fetchone() == (2,)
                 [(admin,)] = db.execute("select id from app_user where role='admin'")
                 secret = (local_data / ".secret").read_bytes()
                 assert len(secret) == 44

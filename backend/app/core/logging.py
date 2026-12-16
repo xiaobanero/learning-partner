@@ -22,7 +22,7 @@ def start_log(data: Path) -> logging.Logger:
                 "time": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
                 "event": "started",
                 "data_dir": str(data),
-                "schema": 1,
+                "schema": 2,
                 "mode": "local",
             },
             ensure_ascii=False,

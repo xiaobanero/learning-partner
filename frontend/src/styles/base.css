@@ -35,6 +35,7 @@ header {
 kbd { background: white; border: 1px solid var(--line); border-radius: 4px; font: 12px/20px monospace; padding: 0 5px; margin-left: auto; }
 .status { display: flex; align-items: center; color: var(--subtle); font-size: 13px; gap: 7px; }
 .status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #b5c0d1; }
+.status.ready::before { background: #14835d; }
 aside {
   position: fixed; left: 0; top: var(--bar); bottom: 0; z-index: 1; width: var(--rail);
   padding: 14px 12px; background: #fff; border-right: 1px solid var(--line);
@@ -86,7 +87,7 @@ h3 { font-size: 16px; margin-bottom: 8px; }
 .back { color: var(--action); gap: 8px; width: fit-content; margin-top: 24px; padding: 8px; border-radius: 6px; font-size: 14px; }
 @media(min-width: 960px) {
   .compact { --rail: 72px; }
-  .compact nav span, .compact h2:not(.directory-title), .compact .mode span { display: none; }
+  .compact nav span, .compact nav h2, .compact .mode span { display: none; }
   .compact nav section + section { border-top: 1px solid var(--line); padding-top: 8px; }
 }
 @media(max-width: 959px) {

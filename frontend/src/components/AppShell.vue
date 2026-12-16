@@ -5,6 +5,7 @@ import { BookOpen, ChevronDown, LibraryBig, Menu, Monitor, Moon, PanelLeftClose,
   PanelLeftOpen, Search, X } from 'lucide-vue-next'
 import { groups } from '../router/features'
 import { isHealthy } from '../api/client'
+import { modelStatus, requestSettings } from '../api/settings'
 import FeatureIcon from './FeatureIcon.vue'
 
 const route = useRoute()
@@ -24,6 +25,7 @@ async function toggleMenu(open: boolean) {
 onMounted(async () => {
   narrow.addEventListener('change', resetMenu)
   offline.value = !(await isHealthy())
+  if (!offline.value && route.path !== '/settings') void requestSettings().catch(() => undefined)
 })
 onUnmounted(() => narrow.removeEventListener('change', resetMenu))
 watch(() => route.path, async (_, old) => {
@@ -49,7 +51,8 @@ watch(() => route.path, async (_, old) => {
       </button>
       <button class="library" disabled title="待开发 · 阶段 03"><LibraryBig />选择知识库<ChevronDown /></button>
       <button class="command" disabled title="待开发 · 阶段 11"><Search />搜索或跳转<kbd>Ctrl K</kbd></button>
-      <span class="status" title="待开发 · 阶段 02">模型</span>
+      <RouterLink class="status" to="/settings" :class="{ ready:modelStatus.ready }"
+                  :title="modelStatus.title">模型</RouterLink>
       <span class="status" title="待开发 · 阶段 25">微信</span>
       <button disabled aria-label="主题切换，待开发阶段 20" title="待开发 · 阶段 20"><Moon /></button>
     </header>
