@@ -9,13 +9,14 @@ from starlette.exceptions import HTTPException
 
 from .api.csrf import CsrfGuard
 from .api.deps import resolve
-from .api.v1 import auth, docs, kb, members, notes, settings
+from .api.v1 import auth, docs, kb, members, notes, search, settings
 from .core.clock import Clock
 from .core.config import APP_DIR, access_mode, data_directory, public_base_url
 from .core.errors import error, http_error
 from .core.logging import start_log
 from .db.connection import Database
 from .rag.engine import storage_health
+from .rag.search import SearchError
 from .services.access import Access, AccessDenied
 from .services.auth import Auth, AuthError
 from .services.documents import DocumentError, Documents
@@ -70,6 +71,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.add_exception_handler(LibraryError, kb.library_error)
     app.add_exception_handler(DocumentError, document_error)
     app.add_exception_handler(NoteError, note_error)
+    app.add_exception_handler(SearchError, search_error)
     app.add_exception_handler(ConfirmationRequired, settings.confirmation)
     app.include_router(auth.router)
     app.include_router(members.router)
@@ -77,6 +79,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.include_router(kb.router)
     app.include_router(docs.router)
     app.include_router(notes.router)
+    app.include_router(search.router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):
@@ -118,4 +121,9 @@ async def document_error(request: Request, exc: DocumentError):
 
 async def note_error(request: Request, exc: NoteError):
     code = {403: 1004, 409: 2009, 422: 1001}.get(exc.status, 1000)
+    return error(exc.status, code, exc.message)
+
+
+async def search_error(request: Request, exc: SearchError):
+    code = {409: 2009, 422: 1001, 503: 5002}.get(exc.status, 1000)
     return error(exc.status, code, exc.message)

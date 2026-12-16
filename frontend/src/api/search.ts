@@ -1,0 +1,37 @@
+import { api } from './client'
+
+export interface SearchHit {
+  chunk_id: string
+  document_id: string
+  title: string
+  snippet: string
+  highlights: number[][]
+  score: number
+  page_no: number | null
+  source_type: string
+  updated_at: string
+  kb_id: string
+}
+
+export interface SearchWarning {
+  kb_id: string
+  name: string
+}
+
+export interface SearchResult {
+  hits: SearchHit[]
+  warnings: SearchWarning[]
+  embedding_ms: number
+  retrieval_ms: number
+  embedding_mode: 'stub' | 'real'
+}
+
+export async function searchDocuments(body: {
+  q: string
+  kb_ids?: string[]
+  top_k?: number
+  doc_type?: string
+  date_range?: { start?: string; end?: string }
+}) {
+  return api<SearchResult>('/api/v1/search', 'POST', body)
+}

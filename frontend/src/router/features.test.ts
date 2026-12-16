@@ -11,6 +11,12 @@ const plan: Record<string, number> = {
   '/paths': 21, '/wechat': 25
 }
 
+test('search route is delivered in this phase', () => {
+  const search = features.find(item => item.path === '/search')
+  expect(search?.ready).toBe(true)
+  expect(search?.title).toBe('知识搜索')
+})
+
 test('each planned route maps to one feature and delivery phase', () => {
   const entries = Object.entries(plan)
   expect(features.length).toBeGreaterThanOrEqual(entries.length)
