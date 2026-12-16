@@ -143,6 +143,24 @@ class Access:
             if not found:
                 raise AccessDenied()
         payload = {kind: [] for kind in RECORD_TYPES}
-        if record_type:
-            payload[record_type] = filter_member_records([], member_id, kb_id, record_type)
+        if record_type is None or record_type == "notes":
+            sql = """SELECT id, title, kb_id, draft_md, owner_id FROM note
+                     WHERE owner_id=? AND deleted_at IS NULL"""
+            args = [member_id]
+            if kb_id:
+                sql += " AND kb_id=?"
+                args.append(kb_id)
+            sql += " ORDER BY created_at, rowid"
+            fetched = await self.db.conn.execute_fetchall(sql, tuple(args))
+            rows = [
+                {
+                    "type": "notes", "owner_id": item[4], "kb_id": item[2], "id": item[0],
+                    "title": item[1], "content": item[3],
+                }
+                for item in fetched
+            ]
+            payload["notes"] = [
+                {"id": item["id"], "title": item["title"], "kb_id": item["kb_id"], "content": item["content"]}
+                for item in filter_member_records(rows, member_id, kb_id, "notes")
+            ]
         return payload

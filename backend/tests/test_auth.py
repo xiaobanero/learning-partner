@@ -128,13 +128,23 @@ def test_fresh_database_has_access_tables(local_data, static):
     with TestClient(create_app(static)):
         pass
     with closing(sqlite3.connect(local_data / "app.db")) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (5,)
+        assert db.execute("PRAGMA user_version").fetchone() == (6,)
         names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         columns = {row[1] for row in db.execute("PRAGMA table_info(access_event)")}
+        note_columns = {row[1] for row in db.execute("PRAGMA table_info(note)")}
+        attachment_columns = {row[1] for row in db.execute("PRAGMA table_info(note_attachment)")}
     assert {
         "auth_session", "member_invite", "password_reset", "invite_kb", "kb_member", "access_event"
     } <= names
-    assert names.isdisjoint({"note", "qa_session", "exam", "mindmap", "learning_path"})
+    assert {"note", "note_attachment"} <= names
+    assert names.isdisjoint({"qa_session", "exam", "mindmap", "learning_path"})
+    assert {
+        "draft_md", "draft_version", "published_document_id", "published_content_hash",
+        "parent_document_id",
+    } <= note_columns
+    assert {
+        "id", "note_id", "owner_id", "kb_id", "server_path", "original_filename", "mime", "size_bytes",
+    } <= attachment_columns
     assert {"actor_id", "target_user_id", "kb_id", "action", "created_at"} <= columns
 
 
@@ -161,7 +171,7 @@ def test_public_boots_after_init_and_refuses_silent_rotation(monkeypatch, local_
         assert health.json() == {"code": 0, "message": "ok", "data": {}}
         logs = (local_data / "logs" / "app.log").read_text(encoding="utf8")
         assert any(
-            json.loads(line).get("schema") == 5 and json.loads(line).get("mode") == "public"
+            json.loads(line).get("schema") == 6 and json.loads(line).get("mode") == "public"
             for line in logs.splitlines()
         )
 

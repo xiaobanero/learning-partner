@@ -36,6 +36,13 @@ def scope_key(visibility, owner_id):
     return "shared" if visibility == "shared" else f"personal:{owner_id}"
 
 
+def _markdown_name(title):
+    cleaned = sanitize_filename(title if str(title).lower().endswith(".md") else f"{title}.md")
+    if not cleaned.lower().endswith(".md"):
+        cleaned = f"{Path(cleaned).stem or 'note'}.md"
+    return cleaned
+
+
 def present(row):
     return {
         "id": row["id"],
@@ -353,6 +360,43 @@ class Documents:
             actor, kb_id, [(filename, data, "text/plain")], visibility="personal", owner_id=actor.id
         )
         return {**items[0], "message": message}
+
+    async def publish_personal_text(self, actor, kb_id, title, data, previous_id=None):
+        library = await self._library(actor, kb_id)
+        if not data.strip():
+            raise DocumentError(422, "没有可入库的内容")
+        digest = hashlib.sha256(data).hexdigest()
+        existing = await self._find_hash(kb_id, "personal", actor.id, digest)
+        if existing:
+            return existing, True
+        filename = _markdown_name(title)
+        path = await asyncio.to_thread(self._write_original, kb_id, filename, data)
+        current = None
+        if previous_id:
+            rows = await self._rows("SELECT * FROM document WHERE id=?", (previous_id,))
+            if rows and not rows[0]["deleted_at"] and rows[0]["owner_id"] == actor.id and rows[0]["kb_id"] == kb_id:
+                current = rows[0]
+        if current:
+            await self._retarget_document(current, filename, path, digest, len(data))
+            await self._requeue(await self.fetch_doc(current["id"]))
+            return (await self._rows("SELECT * FROM document WHERE id=?", (current["id"],)))[0], False
+        created = await self._create_document(
+            library, filename, "note", path, None, "text/markdown", len(data), digest, "personal", actor.id
+        )
+        return created, False
+
+    async def _retarget_document(self, document, title, path, digest, size):
+        stamp = timestamp()
+
+        async def job(conn):
+            await conn.execute(
+                """UPDATE document SET title=?, source_path=?, mime='text/markdown', size_bytes=?,
+                   content_hash=?, status='pending', error=NULL, doc_type='md', updated_at=?
+                   WHERE id=?""",
+                (title, str(path), size, digest, stamp, document["id"]),
+            )
+
+        await self.db.write(job)
 
     async def add_url(self, actor, kb_id, url):
         if actor.role != "admin":

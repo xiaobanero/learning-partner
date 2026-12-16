@@ -1,0 +1,83 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { FileText, Plus } from 'lucide-vue-next'
+import { createNote, listNotes, type Note } from '../api/notes'
+import { useLibraries } from '../stores/libraries'
+
+const router = useRouter()
+const libraries = useLibraries()
+const notes = ref<Note[]>([])
+const title = ref('')
+const error = ref('')
+const busy = ref(false)
+
+async function load() {
+  try {
+    notes.value = await listNotes()
+    error.value = ''
+  } catch (failure) {
+    error.value = (failure as Error).message
+  }
+}
+
+async function create() {
+  const library = libraries.current
+  if (!library) {
+    error.value = '请先在顶栏选择知识库'
+    return
+  }
+  const name = title.value.trim()
+  if (!name || busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    const created = await createNote({ title: name, kb_id: library.id, markdown: '' })
+    await router.push('/notes/' + created.id)
+  } catch (failure) {
+    error.value = (failure as Error).message
+  } finally {
+    busy.value = false
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="page note-page">
+    <h1>我的笔记</h1>
+    <p class="lead">笔记只属于当前账号。停止输入后会自动保存，入库后才能被检索。</p>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <form class="compose" @submit.prevent="create">
+      <label>标题<input v-model="title" maxlength="120" required /></label>
+      <button class="kb-primary" type="submit" :disabled="busy"><Plus />新建笔记</button>
+    </form>
+    <p v-if="!notes.length" class="empty">还没有笔记。</p>
+    <ul v-else class="note-list">
+      <li v-for="note in notes" :key="note.id">
+        <RouterLink :to="'/notes/' + note.id"><FileText />{{ note.title }}</RouterLink>
+        <span>{{ note.ingest_status }}</span>
+      </li>
+    </ul>
+  </div>
+</template>
+
+<style scoped>
+h1 { font-size: 28px; margin-bottom: 8px; }
+.lead, .empty { color: var(--subtle); line-height: 1.7; margin-bottom: 18px; }
+.compose { display: flex; gap: 12px; align-items: end; margin-bottom: 22px; }
+label { display: grid; gap: 6px; flex: 1; font-size: 14px; font-weight: 600; }
+input {
+  height: 40px; border: 1px solid #cbd6e6; border-radius: 8px; padding: 0 12px; font: inherit; font-weight: 400;
+}
+.note-list { list-style: none; padding: 0; margin: 0; background: white; border: 1px solid var(--line); border-radius: 12px; }
+.note-list li { display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.note-list li + li { border-top: 1px solid var(--line); }
+.note-list a { flex: 1; min-height: 48px; gap: 8px; }
+.note-list span { color: var(--subtle); font-size: 13px; }
+@media (max-width: 768px) {
+  .note-page { overflow-x: clip; }
+  .compose { flex-direction: column; align-items: stretch; }
+}
+</style>

@@ -9,7 +9,7 @@ from starlette.exceptions import HTTPException
 
 from .api.csrf import CsrfGuard
 from .api.deps import resolve
-from .api.v1 import auth, docs, kb, members, settings
+from .api.v1 import auth, docs, kb, members, notes, settings
 from .core.clock import Clock
 from .core.config import APP_DIR, access_mode, data_directory, public_base_url
 from .core.errors import error, http_error
@@ -20,6 +20,7 @@ from .services.access import Access, AccessDenied
 from .services.auth import Auth, AuthError
 from .services.documents import DocumentError, Documents
 from .services.libraries import Libraries, LibraryError
+from .services.notes import NoteError, Notes
 from .services.settings import ConfirmationRequired, Settings
 
 
@@ -48,6 +49,7 @@ def create_app(static: Path | None = None) -> FastAPI:
                 await app.state.settings.load()
                 app.state.libraries = Libraries(data, app.state.settings)
                 app.state.documents = Documents(data, app.state.settings, app.state.access)
+                app.state.notes = Notes(app.state.documents, app.state.access)
                 await app.state.documents.recover()
                 try:
                     yield
@@ -67,12 +69,14 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.add_exception_handler(AccessDenied, access_denied)
     app.add_exception_handler(LibraryError, kb.library_error)
     app.add_exception_handler(DocumentError, document_error)
+    app.add_exception_handler(NoteError, note_error)
     app.add_exception_handler(ConfirmationRequired, settings.confirmation)
     app.include_router(auth.router)
     app.include_router(members.router)
     app.include_router(settings.router)
     app.include_router(kb.router)
     app.include_router(docs.router)
+    app.include_router(notes.router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):
@@ -110,3 +114,8 @@ async def access_denied(request: Request, exc: AccessDenied):
 
 async def document_error(request: Request, exc: DocumentError):
     return error(exc.status, 1001 if exc.status == 422 else 1000, exc.message)
+
+
+async def note_error(request: Request, exc: NoteError):
+    code = {403: 1004, 409: 2009, 422: 1001}.get(exc.status, 1000)
+    return error(exc.status, code, exc.message)
