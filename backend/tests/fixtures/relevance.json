@@ -1,0 +1,11 @@
+{
+  "version": "study-buddy-qa-1",
+  "samples": [
+    {"query":"松柏学习室周末几点开放？","text":"松柏学习室周末开放时间为早上九点至下午五点。","label":1,"split":"fit"},
+    {"query":"蓝鲸项目的负责人叫什么？","text":"蓝鲸项目采用每周一次的进展汇报制度。","label":0,"split":"fit"},
+    {"query":"如何修改个人登录密码？","text":"植物通过光合作用把光能转化为化学能。","label":0,"split":"fit"},
+    {"query":"晨星资料库备份保留多少天？","text":"晨星资料库每天凌晨两点执行备份，备份文件保留十四天。","label":1,"split":"holdout"},
+    {"query":"银杏阅览室有多少个座位？","text":"银杏阅览室位于二楼，每逢周一闭馆维护。","label":0,"split":"holdout"},
+    {"query":"沸水能否用于冷却电脑？","text":"英语句子通常包含主语和谓语。","label":0,"split":"holdout"}
+  ]
+}

@@ -9,7 +9,7 @@ from starlette.exceptions import HTTPException
 
 from .api.csrf import CsrfGuard
 from .api.deps import resolve
-from .api.v1 import auth, docs, kb, members, notes, search, settings
+from .api.v1 import auth, docs, kb, members, notes, qa, search, settings
 from .core.clock import Clock
 from .core.config import APP_DIR, access_mode, data_directory, public_base_url
 from .core.errors import error, http_error
@@ -22,6 +22,7 @@ from .services.auth import Auth, AuthError
 from .services.documents import DocumentError, Documents
 from .services.libraries import Libraries, LibraryError
 from .services.notes import NoteError, Notes
+from .services.qa import QA
 from .services.settings import ConfirmationRequired, Settings
 
 
@@ -51,6 +52,7 @@ def create_app(static: Path | None = None) -> FastAPI:
                 app.state.libraries = Libraries(data, app.state.settings)
                 app.state.documents = Documents(data, app.state.settings, app.state.access)
                 app.state.notes = Notes(app.state.documents, app.state.access)
+                app.state.qa = QA(app.state)
                 await app.state.documents.recover()
                 try:
                     yield
@@ -80,6 +82,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.include_router(docs.router)
     app.include_router(notes.router)
     app.include_router(search.router)
+    app.include_router(qa.router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):

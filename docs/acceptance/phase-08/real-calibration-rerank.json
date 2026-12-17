@@ -1,0 +1,59 @@
+{
+  "kind": "rerank",
+  "fingerprint": [
+    "https://api.siliconflow.cn/v1",
+    "BAAI/bge-reranker-v2-m3"
+  ],
+  "validated": true,
+  "semantics": "probability",
+  "mapping": [],
+  "version": "9417f6f092d6b4d714b74c585829e7228d8b2d34d900c4fd6620886549bf9d95",
+  "created_at": "2026-12-17T05:47:11.249402Z",
+  "sample_count": 6,
+  "threshold": 0.3,
+  "errors": [],
+  "samples": [
+    {
+      "query": "松柏学习室周末几点开放？",
+      "text": "松柏学习室周末开放时间为早上九点至下午五点。",
+      "label": 1,
+      "split": "fit",
+      "raw": 0.9997467398643494
+    },
+    {
+      "query": "蓝鲸项目的负责人叫什么？",
+      "text": "蓝鲸项目采用每周一次的进展汇报制度。",
+      "label": 0,
+      "split": "fit",
+      "raw": 0.07255297899246216
+    },
+    {
+      "query": "如何修改个人登录密码？",
+      "text": "植物通过光合作用把光能转化为化学能。",
+      "label": 0,
+      "split": "fit",
+      "raw": 1.6623924238956533e-05
+    },
+    {
+      "query": "晨星资料库备份保留多少天？",
+      "text": "晨星资料库每天凌晨两点执行备份，备份文件保留十四天。",
+      "label": 1,
+      "split": "holdout",
+      "raw": 0.9991395473480225
+    },
+    {
+      "query": "银杏阅览室有多少个座位？",
+      "text": "银杏阅览室位于二楼，每逢周一闭馆维护。",
+      "label": 0,
+      "split": "holdout",
+      "raw": 0.15103210508823395
+    },
+    {
+      "query": "沸水能否用于冷却电脑？",
+      "text": "英语句子通常包含主语和谓语。",
+      "label": 0,
+      "split": "holdout",
+      "raw": 1.647552016947884e-05
+    }
+  ]
+}

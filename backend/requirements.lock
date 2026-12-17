@@ -81,3 +81,4 @@ wcwidth==0.9.6
 websockets==17.4
 xlsxwriter==3.3.6
 yarl==1.25.1
+jieba==0.42.1

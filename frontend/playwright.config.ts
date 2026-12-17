@@ -11,6 +11,11 @@ export default defineConfig({
   use: { baseURL, screenshot: 'only-on-failure', channel: process.env.PLAYWRIGHT_CHANNEL },
   webServer: [
     {
+      command: 'python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18738 --no-access-log',
+      env: { APP_DATA_DIR: mkdtempSync(join(tmpdir(), 'study-buddy-qa-')), ACCESS_MODE: 'local', TAVILY_BASE_URL: 'http://127.0.0.1:18732' },
+      url: 'http://127.0.0.1:18738/api/v1/health'
+    },
+    {
       command: 'python -m uvicorn stub_server:app --app-dir ../backend/tests --host 127.0.0.1 --port 18732 --no-access-log',
       url: 'http://127.0.0.1:18732/health'
     },

@@ -163,4 +163,24 @@ class Access:
                 {"id": item["id"], "title": item["title"], "kb_id": item["kb_id"], "content": item["content"]}
                 for item in filter_member_records(rows, member_id, kb_id, "notes")
             ]
+        if record_type is None or record_type == "qa":
+            sql = """SELECT id, title, kb_id, owner_id FROM qa_session
+                     WHERE owner_id=? AND deleted_at IS NULL"""
+            args = [member_id]
+            if kb_id:
+                sql += " AND kb_id=?"
+                args.append(kb_id)
+            sql += " ORDER BY created_at, rowid"
+            fetched = await self.db.conn.execute_fetchall(sql, tuple(args))
+            rows = [
+                {
+                    "type": "qa", "owner_id": item[3], "kb_id": item[2],
+                    "id": item[0], "title": item[1],
+                }
+                for item in fetched
+            ]
+            payload["qa"] = [
+                {"id": item["id"], "title": item["title"], "kb_id": item["kb_id"]}
+                for item in filter_member_records(rows, member_id, kb_id, "qa")
+            ]
         return payload

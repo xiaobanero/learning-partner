@@ -5,6 +5,7 @@ dataset-size 10000 is the manual real-embedding acceptance run.
 """
 
 import argparse
+import json
 import math
 import sys
 import time
@@ -137,9 +138,82 @@ def search_baseline(client, dataset_size):
     print(f"warmup: {warmup}")
 
 
+def qa_plan(dataset_size):
+    if dataset_size >= ACCEPTANCE_SIZE:
+        return 1, 5
+    return 1, 1
+
+
+def _mean(values):
+    return sum(values) / len(values)
+
+
+def qa_baseline(client, dataset_size):
+    library = _library(client)
+    if library is None:
+        created = client.post("/api/v1/kb", json={"name": LIBRARY_NAME})
+        created.raise_for_status()
+        if created.json()["code"] != 0:
+            raise SystemExit(created.text)
+        library = created.json()["data"]
+    created = client.post("/api/v1/qa/sessions", json={"kb_id": library["id"]})
+    created.raise_for_status()
+    if created.json()["code"] != 0:
+        raise SystemExit(created.text)
+    session_id = created.json()["data"]["id"]
+    warmup, samples = qa_plan(dataset_size)
+    routes, connect_times, prefix_times, body_times = [], [], [], []
+
+    def once(query):
+        started = time.perf_counter()
+        route = "unknown"
+        event = ""
+        connect_ms = prefix_ms = body_ms = None
+        with client.stream(
+            "POST", f"/api/v1/qa/sessions/{session_id}/messages",
+            json={"question": query}, timeout=60,
+        ) as response:
+            connect_ms = (time.perf_counter() - started) * 1000
+            if response.status_code != 200:
+                raise SystemExit(response.read().decode("utf-8", "ignore"))
+            for line in response.iter_lines():
+                if line.startswith("event:"):
+                    event = line.split(":", 1)[1].strip()
+                    continue
+                if not line.startswith("data:"):
+                    continue
+                payload = json.loads(line.split(":", 1)[1])
+                elapsed = (time.perf_counter() - started) * 1000
+                if event == "meta":
+                    route = payload.get("mode") or route
+                elif event == "delta" and payload.get("prefix") and prefix_ms is None:
+                    prefix_ms = elapsed
+                elif event == "delta" and payload.get("text") and not payload.get("prefix") and not payload.get("notice"):
+                    if body_ms is None:
+                        body_ms = elapsed
+                elif event == "error":
+                    raise SystemExit(payload.get("message") or "问答失败")
+        if None in (connect_ms, prefix_ms, body_ms):
+            raise SystemExit("没有记录到回答正文")
+        routes.append(route)
+        connect_times.append(connect_ms)
+        prefix_times.append(prefix_ms)
+        body_times.append(body_ms)
+
+    for index in range(warmup + samples):
+        once(QUERIES[index % len(QUERIES)])
+    print(f"route: {routes[-1]}")
+    print(f"connect_ms: {_mean(connect_times[warmup:]):.3f}")
+    print(f"prefix_ms: {_mean(prefix_times[warmup:]):.3f}")
+    print(f"first_body_ms: {_mean(body_times[warmup:]):.3f}")
+    print(f"samples: {samples}")
+    print(f"warmup: {warmup}")
+    print("budget_evaluated: false")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument("--scenario", required=True, choices=("prepare-search", "search"))
+    parser.add_argument("--scenario", required=True, choices=("prepare-search", "search", "qa"))
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--dataset-size", required=True, type=int)
     args = parser.parse_args(argv)
@@ -148,6 +222,8 @@ def main(argv=None):
     with httpx.Client(base_url=args.base_url.rstrip("/"), timeout=30, trust_env=False) as client:
         if args.scenario == "prepare-search":
             prepare_search(client, args.dataset_size)
+        elif args.scenario == "qa":
+            qa_baseline(client, args.dataset_size)
         else:
             search_baseline(client, args.dataset_size)
 

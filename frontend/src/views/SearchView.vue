@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import SearchHitCard from '../components/SearchHit.vue'
+import { qaEntry } from '../stores/qa'
 import { requestLibraries, type Library } from '../api/libraries'
 import { searchDocuments, type SearchHit, type SearchWarning } from '../api/search'
 
+const router = useRouter()
 const libraries = ref<Library[]>([])
 const libraryId = ref('')
 const docType = ref('')
@@ -77,6 +80,11 @@ async function run() {
     busy.value = false
   }
 }
+
+function ask() {
+  const target = qaEntry(libraryId.value, query.value)
+  void router.push({ path: target.path, query: target.query })
+}
 </script>
 
 <template>
@@ -114,7 +122,7 @@ async function run() {
     </p>
     <p v-if="searched && !error && !hits.length" role="status">没有找到相关片段</p>
     <SearchHitCard v-for="hit in hits" :key="hit.chunk_id" :hit="hit" />
-    <button class="ask" type="button" disabled>以此问题去问答</button>
+    <button class="ask" type="button" @click="ask">以此问题去问答</button>
   </div>
 </template>
 

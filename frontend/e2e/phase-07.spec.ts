@@ -52,7 +52,7 @@ test('sidebar search shows a highlighted hit, empty filter, and request failure'
   await expect(page.getByText(/结果 1 条/)).toBeVisible()
   await expect(page.getByText(/耗时 \d+ms/)).toBeVisible()
   await expect(hit.getByRole('button', { name: '讲解这段' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: '以此问题去问答' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '以此问题去问答' })).toBeEnabled()
   await hit.getByRole('link', { name: '定位原文' }).click()
   await expect(page).toHaveURL(new RegExp('/documents/' + documentId + '/preview$'))
   await expect(page.locator('main')).toContainText('flex-direction')
