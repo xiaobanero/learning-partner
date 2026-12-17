@@ -35,6 +35,12 @@ test('recycle route is delivered in this phase', () => {
   expect(recycle?.title).toBe('回收站')
 })
 
+test('skills route is delivered in this phase', () => {
+  const skills = features.find(item => item.path === '/skills')
+  expect(skills?.ready).toBe(true)
+  expect(skills?.title).toBe('技能管理')
+})
+
 test('each planned route maps to one feature and delivery phase', () => {
   const entries = Object.entries(plan)
   expect(features.length).toBeGreaterThanOrEqual(entries.length)

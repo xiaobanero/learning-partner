@@ -23,6 +23,7 @@ from .api.v1 import (
     sample,
     search,
     settings,
+    skills,
     tags,
 )
 from .core.clock import Clock
@@ -44,6 +45,7 @@ from .services.organization import Organization, OrganizationError
 from .services.qa import QA
 from .services.recycle import Recycle
 from .services.settings import ConfirmationRequired, Settings
+from .skills.loader import SkillError, Skills
 
 
 def create_app(static: Path | None = None) -> FastAPI:
@@ -80,6 +82,8 @@ def create_app(static: Path | None = None) -> FastAPI:
                 )
                 app.state.notes = Notes(app.state.documents, app.state.access)
                 app.state.qa = QA(app.state)
+                app.state.skills = Skills(data, db)
+                await app.state.skills.startup()
                 await app.state.documents.recover()
                 app.state.lifecycle.start()
                 try:
@@ -104,6 +108,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.add_exception_handler(OrganizationError, organization_error)
     app.add_exception_handler(NoteError, note_error)
     app.add_exception_handler(SearchError, search_error)
+    app.add_exception_handler(SkillError, skill_error)
     app.add_exception_handler(ConfirmationRequired, settings.confirmation)
     app.include_router(auth.router)
     app.include_router(members.router)
@@ -119,6 +124,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.include_router(panel.router)
     app.include_router(qa.router)
     app.include_router(sample.router)
+    app.include_router(skills.router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):
@@ -171,3 +177,7 @@ async def note_error(request: Request, exc: NoteError):
 async def search_error(request: Request, exc: SearchError):
     code = {409: 2009, 422: 1001, 503: 5002}.get(exc.status, 1000)
     return error(exc.status, code, exc.message)
+
+
+async def skill_error(request: Request, exc: SkillError):
+    return error(422, 1001, exc.message)

@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import type { SkillItem } from '../api/skills'
+
+defineProps<{ skill: SkillItem }>()
+const emit = defineEmits<{
+  toggle: []
+  detail: []
+  dry: []
+  edit: []
+  copy: []
+  remove: []
+}>()
+</script>
+
+<template>
+  <article class="skill-card" :aria-label="skill.name">
+    <header>
+      <h2>{{ skill.name }}</h2>
+      <span class="badge">{{ skill.badge }}</span>
+      <button type="button" role="switch" :aria-checked="skill.enabled"
+              :aria-label="'启用 ' + skill.name" @click="emit('toggle')">
+        {{ skill.enabled ? '开' : '关' }}
+      </button>
+    </header>
+    <p class="meta">{{ skill.id }} v{{ skill.version }}</p>
+    <p>{{ skill.description }}</p>
+    <p v-if="skill.overrides">覆盖 {{ skill.overrides }}</p>
+    <p v-if="skill.overridden">已被导入版覆盖</p>
+    <p>使用 {{ skill.applied_count }} 次</p>
+    <p v-if="skill.last_used_at">最近使用 {{ skill.last_used_at }}</p>
+    <div class="actions">
+      <button type="button" @click="emit('detail')">详情</button>
+      <button type="button" @click="emit('dry')">试运行</button>
+      <button v-if="skill.editable" type="button" @click="emit('edit')">编辑</button>
+      <button v-if="skill.source === 'builtin'" type="button" @click="emit('copy')">另存为导入版</button>
+      <button v-if="skill.source === 'imported'" type="button" @click="emit('remove')">删除</button>
+    </div>
+  </article>
+</template>
+
+<style scoped>
+.skill-card {
+  background: white; border: 1px solid var(--line); border-radius: 12px; padding: 16px;
+  display: grid; gap: 8px; min-width: 0;
+}
+.skill-card header, .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.skill-card h2 { font-size: 16px; margin-right: auto; }
+.badge {
+  border: 1px solid #cfdeff; background: #edf3ff; color: #345eab;
+  border-radius: 999px; padding: 2px 8px; font-size: 12px;
+}
+.skill-card p { margin: 0; color: var(--subtle); line-height: 1.6; overflow-wrap: anywhere; }
+.meta { color: #162745; font-weight: 600; }
+button[role="switch"] { border: 1px solid var(--line); min-width: 42px; justify-content: center; }
+button[role="switch"][aria-checked="true"] { background: #e7f7f1; color: #0f7a4a; }
+</style>
