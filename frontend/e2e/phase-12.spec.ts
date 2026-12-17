@@ -128,8 +128,7 @@ test('drag, filter, and reject an illegal folder move', async ({ page }) => {
   const kept = await (await page.request.get('/api/v1/folders?kb_id=' + kbId)).json()
   expect(findFolder(kept.data.folders, shallow)?.parent_id).toBeNull()
 
-  await expect(page.getByText('待开发 · 阶段 13')).toBeVisible()
-  await expect(page.getByRole('radio', { name: /待开发 · 阶段 13/ })).toBeDisabled()
+  await expect(page.getByRole('radio', { name: '连同子项移入回收站' })).toBeEnabled()
   await page.getByRole('button', { name: '确认删除' }).click()
   await expect(page.locator(`[data-folder-id="${shallow}"]`)).toHaveCount(0)
 

@@ -96,11 +96,14 @@ def test_fresh_schema_has_folder_and_tag_tables(local_data, static):
     with TestClient(create_app(static)):
         pass
     with closing(sqlite3.connect(local_data / "app.db")) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (9,)
+        assert db.execute("PRAGMA user_version").fetchone() == (10,)
         folder_columns = {row[1] for row in db.execute("PRAGMA table_info(folder)")}
         tag_columns = {row[1] for row in db.execute("PRAGMA table_info(document_tag)")}
         document_columns = {row[1] for row in db.execute("PRAGMA table_info(document)")}
-    assert folder_columns == {"id", "kb_id", "parent_id", "name", "sort", "created_at"}
+    assert folder_columns == {
+        "id", "kb_id", "parent_id", "name", "sort", "created_at", "deleted_at", "purge_after",
+        "trash_batch",
+    }
     assert tag_columns == {"document_id", "tag"}
     assert "folder_id" in document_columns
 
@@ -164,12 +167,9 @@ def test_folder_depth_cycle_library_and_delete_rules(client):
     assert ("第一章", root["id"], 2, 0) in names
 
     trashed = client.delete(f"{FOLDERS}/{root['id']}", params={"mode": "trash"})
-    assert trashed.status_code == 409
-    assert trashed.json()["message"] == "回收站将在阶段 13 开放"
+    assert trashed.status_code == 200, trashed.text
     tree = client.get(FOLDERS, params={"kb_id": first["id"]}).json()["data"]
-    assert ("第一章", None, 1, 0) in flat_names(tree["folders"]) or any(
-        item[0] == "第一章" and item[1] is None for item in flat_names(tree["folders"])
-    )
+    assert all(item[0] != "第一章" for item in flat_names(tree["folders"]))
 
 
 def test_delete_keep_moves_children_and_documents_without_reindexing(client):

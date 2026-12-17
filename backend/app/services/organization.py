@@ -159,23 +159,26 @@ async def scope_for(state, actor, folder_id, tags, library_ids):
         allowed = {None}
     elif folder_id:
         rows = await fetch_rows(state.db.conn, "SELECT * FROM folder WHERE id=?", (folder_id,))
-        if not rows:
+        if not rows or rows[0].get("deleted_at"):
             raise AccessDenied()
         folder = rows[0]
         visible = {item["id"] for item in await state.libraries.visible(actor)}
         if folder["kb_id"] not in visible or folder["kb_id"] not in set(library_ids):
             raise AccessDenied()
         family = await fetch_rows(
-            state.db.conn, "SELECT id, parent_id FROM folder WHERE kb_id=?", (folder["kb_id"],)
+            state.db.conn,
+            "SELECT id, parent_id FROM folder WHERE kb_id=? AND deleted_at IS NULL",
+            (folder["kb_id"],),
         )
         allowed = set(subtree_ids(folder["id"], family))
     return {"folders": allowed, "tags": chosen}
 
 
 class Organization:
-    def __init__(self, documents, libraries):
+    def __init__(self, documents, libraries, recycle):
         self.documents = documents
         self.libraries = libraries
+        self.recycle = recycle
         self.db = documents.db
 
     def _view(self):
@@ -195,7 +198,8 @@ class Organization:
 
     async def _folders(self, kb_id):
         return await self.documents._rows(
-            "SELECT * FROM folder WHERE kb_id=? ORDER BY sort, name, id", (kb_id,)
+            "SELECT * FROM folder WHERE kb_id=? AND deleted_at IS NULL ORDER BY sort, name, id",
+            (kb_id,),
         )
 
     async def _visible_documents(self, actor, kb_id):
@@ -208,7 +212,7 @@ class Organization:
 
     async def _folder(self, actor, folder_id):
         rows = await self.documents._rows("SELECT * FROM folder WHERE id=?", (folder_id,))
-        if not rows:
+        if not rows or rows[0].get("deleted_at"):
             raise AccessDenied()
         await self._library(actor, rows[0]["kb_id"])
         return rows[0]
@@ -254,10 +258,12 @@ class Organization:
 
     async def _unique(self, conn, kb_id, parent_id, name, ignore=None):
         if parent_id:
-            sql = "SELECT id FROM folder WHERE kb_id=? AND parent_id=? AND name=?"
+            sql = """SELECT id FROM folder WHERE kb_id=? AND parent_id=? AND name=?
+                     AND deleted_at IS NULL"""
             args = (kb_id, parent_id, name)
         else:
-            sql = "SELECT id FROM folder WHERE kb_id=? AND parent_id IS NULL AND name=?"
+            sql = """SELECT id FROM folder WHERE kb_id=? AND parent_id IS NULL AND name=?
+                     AND deleted_at IS NULL"""
             args = (kb_id, name)
         rows = await fetch_rows(conn, sql, args)
         if any(row["id"] != ignore for row in rows):
@@ -358,7 +364,7 @@ class Organization:
         if mode not in {"keep", "trash"}:
             raise OrganizationError(422, "请选择删除方式")
         if mode == "trash":
-            raise OrganizationError(409, "回收站将在阶段 13 开放")
+            return await self.recycle.trash_folder(actor, folder)
 
         async def job(conn):
             await conn.execute(

@@ -78,6 +78,44 @@ async function read<T>(response: Response): Promise<{ message: string; data: T }
   return body
 }
 
+export interface DocumentGroup {
+  id: string
+  kb_id: string
+  title: string
+  visibility: string
+  current_id: string | null
+  usage_bytes: number
+  versions: {
+    id: string
+    version: number
+    is_current: boolean
+    status: string
+    size_bytes: number
+    download_url: string | null
+    pending?: boolean
+  }[]
+}
+
+export async function listGroups(kbId: string) {
+  return (await read<DocumentGroup[]>(await fetch(
+    '/api/v1/doc-groups?kb_id=' + encodeURIComponent(kbId), { cache: 'no-store' },
+  ))).data
+}
+
+export async function switchGroup(groupId: string, documentId: string) {
+  return read<DocumentGroup>(await fetch(`/api/v1/doc-groups/${encodeURIComponent(groupId)}/switch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+    body: JSON.stringify({ document_id: documentId }),
+  }))
+}
+
+export async function trashDocument(id: string) {
+  return read<{ id: string }>(await fetch(`/api/v1/documents/${encodeURIComponent(id)}/trash`, {
+    method: 'POST', headers: csrfHeaders(),
+  }))
+}
+
 export async function listDocuments(kbId: string, filters: {
   status?: string; type?: string; title?: string; folder?: string; tags?: string[]
 }) {

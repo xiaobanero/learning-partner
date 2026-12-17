@@ -24,8 +24,8 @@ export function moveFolder(id: string, parentId: string | null) {
   })
 }
 
-export function deleteFolder(id: string) {
-  return api<null>('/api/v1/folders/' + encodeURIComponent(id) + '?mode=keep', 'DELETE')
+export function deleteFolder(id: string, mode: 'keep' | 'trash' = 'keep') {
+  return api<null>('/api/v1/folders/' + encodeURIComponent(id) + '?mode=' + mode, 'DELETE')
 }
 
 export function listTags(kbId: string, q = '') {

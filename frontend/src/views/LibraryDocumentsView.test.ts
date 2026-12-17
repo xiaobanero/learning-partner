@@ -11,6 +11,7 @@ test('library documents keep primary actions on the toolbar', async () => {
   expect(html).toContain('移动文档')
   expect(html).toContain('打标签')
   expect(html).toContain('筛选')
+  expect(html).toContain('批量重试')
   expect(html).toContain('doc-scroll')
   expect(html).not.toContain('批量标签')
 })

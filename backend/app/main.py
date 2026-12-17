@@ -11,6 +11,7 @@ from .api.csrf import CsrfGuard
 from .api.deps import resolve
 from .api.v1 import (
     auth,
+    doc_groups,
     docs,
     folders,
     kb,
@@ -18,6 +19,7 @@ from .api.v1 import (
     notes,
     panel,
     qa,
+    recycle,
     sample,
     search,
     settings,
@@ -26,18 +28,21 @@ from .api.v1 import (
 from .core.clock import Clock
 from .core.config import APP_DIR, access_mode, data_directory, public_base_url
 from .core.errors import error, http_error
+from .core.lifecycle_jobs import LifecycleJobs
 from .core.logging import start_log
 from .db.connection import Database
 from .rag.engine import storage_health
 from .rag.search import SearchError
 from .services.access import Access, AccessDenied
 from .services.auth import Auth, AuthError
+from .services.document_versions import DocumentVersions
 from .services.documents import DocumentError, Documents
 from .services.libraries import Libraries, LibraryError
 from .services.notes import NoteError, Notes
 from .services.onboarding import Onboarding
 from .services.organization import Organization, OrganizationError
 from .services.qa import QA
+from .services.recycle import Recycle
 from .services.settings import ConfirmationRequired, Settings
 
 
@@ -67,13 +72,20 @@ def create_app(static: Path | None = None) -> FastAPI:
                 app.state.libraries = Libraries(data, app.state.settings)
                 app.state.onboarding = Onboarding(data, app.state.settings)
                 app.state.documents = Documents(data, app.state.settings, app.state.access)
-                app.state.organization = Organization(app.state.documents, app.state.libraries)
+                app.state.versions = DocumentVersions(app.state)
+                app.state.recycle = Recycle(app.state)
+                app.state.lifecycle = LifecycleJobs(app.state)
+                app.state.organization = Organization(
+                    app.state.documents, app.state.libraries, app.state.recycle,
+                )
                 app.state.notes = Notes(app.state.documents, app.state.access)
                 app.state.qa = QA(app.state)
                 await app.state.documents.recover()
+                app.state.lifecycle.start()
                 try:
                     yield
                 finally:
+                    await app.state.lifecycle.stop()
                     await app.state.documents.stop_workers()
             finally:
                 for handler in logger.handlers[:]:
@@ -98,6 +110,8 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.include_router(settings.router)
     app.include_router(kb.router)
     app.include_router(docs.router)
+    app.include_router(doc_groups.router)
+    app.include_router(recycle.router)
     app.include_router(folders.router)
     app.include_router(tags.router)
     app.include_router(notes.router)

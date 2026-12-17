@@ -1,5 +1,6 @@
 import asyncio
 import json
+from types import SimpleNamespace
 
 from app.rag.chunking import chunk_blocks
 from app.rag.cleaning import clean_blocks
@@ -21,13 +22,30 @@ async def mark_ready(task, generation):
     await context.activate(task, generation)
 
 
+async def rebuild_cached(service, generation, manifest):
+    folder = generation_dir(service, generation)
+    view = service.embedding_view(generation)
+    for item in manifest["documents"]:
+        chunks = [
+            SimpleNamespace(text=chunk["text"], page=chunk.get("page"), section=chunk.get("section"))
+            for chunk in item.get("chunks") or []
+        ]
+        if not chunks:
+            continue
+        vectors = await embed_texts(view, [chunk.text for chunk in chunks], service.settings.transport)
+        await write_index(
+            folder, item["id"], chunks, vectors, generation, view.embedding, service.settings.transport,
+        )
+
+
 async def run_task(service, task):
     generation = await service.generation_row(task["kb_id"], task["scope_key"], task["generation"])
     folder = generation_dir(service, generation)
     manifest_path = folder / "manifest.json"
     if manifest_path.is_file():
         existing = json.loads(manifest_path.read_text(encoding="utf8"))
-        if existing.get("work_id") == task["id"]:
+        if existing.get("work_id") == task["id"] and existing.get("documents"):
+            await rebuild_cached(service, generation, existing)
             await mark_ready(task, generation)
             return
     fresh = await service.load_task(task["id"])

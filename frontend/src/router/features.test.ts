@@ -29,6 +29,12 @@ test('reader route is delivered in this phase', () => {
   expect(reader?.title).toBe('对照阅读')
 })
 
+test('recycle route is delivered in this phase', () => {
+  const recycle = features.find(item => item.path === '/recycle')
+  expect(recycle?.ready).toBe(true)
+  expect(recycle?.title).toBe('回收站')
+})
+
 test('each planned route maps to one feature and delivery phase', () => {
   const entries = Object.entries(plan)
   expect(features.length).toBeGreaterThanOrEqual(entries.length)

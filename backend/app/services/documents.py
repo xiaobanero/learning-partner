@@ -59,6 +59,9 @@ def present(row):
         "page_count": row["page_count"],
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
+        "version": row.get("version") or 1,
+        "doc_group_id": row.get("doc_group_id"),
+        "is_current": bool(row.get("is_current", 1)),
     }
 
 
@@ -274,6 +277,8 @@ class Documents:
                        WHERE id=?""",
                     (item["status"], item["warning"], item["page_count"], stamp, item["id"]),
                 )
+            from app.services.document_versions import promote_ready
+            await promote_ready(conn, [item["id"] for item in payload["documents"]])
             state = "partial" if task_stage == "indexed_partial" else "ready"
             await conn.execute(
                 """UPDATE index_generation SET active=0
@@ -292,7 +297,7 @@ class Documents:
             )
             await conn.execute(
                 """UPDATE kb SET doc_count=(SELECT COUNT(*) FROM document
-                   WHERE kb_id=? AND deleted_at IS NULL),
+                   WHERE kb_id=? AND deleted_at IS NULL AND is_current=1),
                    chunk_count=(SELECT COUNT(*) FROM chunk WHERE kb_id=?), updated_at=? WHERE id=?""",
                 (generation["kb_id"], generation["kb_id"], stamp, generation["kb_id"]),
             )
@@ -602,7 +607,7 @@ class Documents:
         self.settings.chunks[kb_id] = (size, overlap)
         self.settings.pinned.pop(kb_id, None)
 
-    async def _requeue(self, document):
+    async def _requeue(self, document, *, reuse_cache=False):
         rows = await kb_repo.read(self.db.conn, document["kb_id"])
         tasks = await self._rows(
             """SELECT * FROM ingest_task WHERE document_id=? ORDER BY created_at DESC LIMIT 1""",
@@ -616,7 +621,7 @@ class Documents:
         task = tasks[0]
         folder = generation_dir(self, await self.generation_row(task["kb_id"], task["scope_key"], task["generation"]))
         manifest = folder / "manifest.json"
-        if manifest.exists():
+        if manifest.exists() and not reuse_cache:
             manifest.unlink()
 
         async def job(conn):
@@ -690,14 +695,26 @@ class Documents:
         )
 
         async def job(conn):
+            from app.services.document_versions import reserve_version
+            group_id, version, is_current, pending, folder_id, previous = await reserve_version(
+                conn, library["id"], title, visibility, owner, doc_id,
+            )
             await conn.execute(
                 """INSERT INTO document
                    (id, kb_id, title, visibility, owner_id, source_type, source_path, source_url, mime,
-                    size_bytes, content_hash, status, doc_type, created_at, updated_at)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?)""",
+                    size_bytes, content_hash, status, doc_type, folder_id, doc_group_id, version,
+                    is_current, pending_activation, created_at, updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?)""",
                 (doc_id, library["id"], title, visibility, owner, source_type, str(path), _safe_url(url),
-                 mime, size, digest, doc_type, stamp, stamp),
+                 mime, size, digest, doc_type, folder_id, group_id, version, is_current, pending,
+                 stamp, stamp),
             )
+            if previous:
+                await conn.execute(
+                    """INSERT INTO document_tag (document_id, tag)
+                       SELECT ?, tag FROM document_tag WHERE document_id=?""",
+                    (doc_id, previous),
+                )
             await conn.execute(
                 """INSERT INTO ingest_task
                    (id, document_id, kb_id, scope_key, generation, fingerprint, stage, claimed,

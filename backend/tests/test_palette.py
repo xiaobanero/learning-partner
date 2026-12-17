@@ -65,9 +65,9 @@ def data_of(response):
     return body["data"]
 
 
-def test_schema_stays_at_nine(client, local_data):
+def test_schema_matches_current_version(client, local_data):
     with closing(sqlite3.connect(local_data / "app.db")) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (9,)
+        assert db.execute("PRAGMA user_version").fetchone() == (10,)
 
 
 def test_blank_query_returns_empty_groups_without_searching(client):

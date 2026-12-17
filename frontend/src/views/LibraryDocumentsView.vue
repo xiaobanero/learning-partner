@@ -2,13 +2,15 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Link, Upload } from 'lucide-vue-next'
 import {
-  formatSize, importUrl, listDocuments, retryDocument, retryDocuments,
-  STATUS_OPTIONS, TYPE_OPTIONS, uploadDocuments, type StudyDocument,
+  formatSize, importUrl, listDocuments, listGroups, retryDocument, retryDocuments,
+  STATUS_OPTIONS, switchGroup, trashDocument, TYPE_OPTIONS, uploadDocuments,
+  type DocumentGroup, type StudyDocument,
 } from '../api/documents'
 import {
   createFolder, deleteFolder, listFolders, listTags, moveFolder, organizeDocuments, renameFolder,
 } from '../api/organization'
 import { localTime } from '../api/settings'
+import DocumentVersionGroup from '../components/DocumentVersionGroup.vue'
 import FolderTree from '../components/FolderTree.vue'
 import IngestionProgress from '../components/IngestionProgress.vue'
 import TagFilter from '../components/TagFilter.vue'
@@ -20,6 +22,11 @@ type Action = '' | 'link' | 'create' | 'moveDocs' | 'tags' | 'filter' | 'folder'
 
 const props = defineProps<{ libraryId: string; canEdit?: boolean }>()
 const rows = ref<StudyDocument[]>([])
+const groups = ref<DocumentGroup[]>([])
+const deleteMode = ref<'keep' | 'trash'>('keep')
+const switchingId = ref('')
+const switchingGroup = ref('')
+const versionNotice = ref('')
 const folders = ref<FolderNode[]>([])
 const uncategorizedCount = ref(0)
 const suggestions = ref<string[]>([])
@@ -109,22 +116,32 @@ async function refreshTree() {
 async function load() {
   const current = ++requestId
   try {
-    const next = await listDocuments(props.libraryId, {
-      status: status.value, type: kind.value, title: title.value.trim(),
-      folder: selectedFolder.value, tags: [...selectedTags.value],
-    })
+    const [next, grouped] = await Promise.all([
+      listDocuments(props.libraryId, {
+        status: status.value, type: kind.value, title: title.value.trim(),
+        folder: selectedFolder.value, tags: [...selectedTags.value],
+      }),
+      listGroups(props.libraryId),
+    ])
     if (current !== requestId) return
     rows.value = next
+    groups.value = grouped
+    if (switchingId.value) {
+      const group = grouped.find(item => item.id === switchingGroup.value)
+      const target = group?.versions.find(item => item.id === switchingId.value)
+      if (group?.current_id === switchingId.value) {
+        versionNotice.value = '已切换到当前检索版'
+        switchingId.value = ''
+      } else if (target?.status === 'failed') {
+        versionNotice.value = '切换失败，仍使用当前检索版'
+        switchingId.value = ''
+      }
+    }
     error.value = ''
   } catch (failure) {
     if (current !== requestId) return
     error.value = (failure as Error).message
   }
-}
-
-async function removeFolder(id: string) {
-  await deleteFolder(id)
-  if (selectedFolder.value === id) selectedFolder.value = ''
 }
 
 async function runOrganize(action: () => Promise<unknown>) {
@@ -171,6 +188,7 @@ async function openDialog(action: Action) {
   if (action === 'folder' && currentFolder.value) {
     folderNameDraft.value = currentFolder.value.name
     folderParent.value = currentFolder.value.parent_id || ''
+    deleteMode.value = 'keep'
   }
   active.value = action
   await nextTick()
@@ -271,7 +289,36 @@ function moveCurrent() {
 
 function deleteCurrent() {
   if (!currentFolder.value) return
-  void runOrganize(() => removeFolder(currentFolder.value!.id))
+  const mode = deleteMode.value
+  void runOrganize(() => deleteFolder(currentFolder.value!.id, mode))
+}
+
+function groupOf(id: string) {
+  return groups.value.find(group => group.current_id === id || group.versions.some(item => item.id === id))
+}
+
+async function activateVersion(groupId: string, documentId: string) {
+  switchingGroup.value = groupId
+  switchingId.value = documentId
+  versionNotice.value = '正在切换'
+  try {
+    await switchGroup(groupId, documentId)
+    await load()
+  } catch (failure) {
+    versionNotice.value = (failure as Error).message || '切换失败，仍使用当前检索版'
+    switchingId.value = ''
+  }
+}
+
+async function trash(item: StudyDocument) {
+  try {
+    await trashDocument(item.id)
+    notice.value = '已移入回收站'
+    await load()
+    await refreshTree()
+  } catch (failure) {
+    error.value = (failure as Error).message
+  }
 }
 
 async function retry(item: StudyDocument) {
@@ -307,7 +354,11 @@ onMounted(() => {
   void refreshTree().catch(failure => { organizeError.value = (failure as Error).message })
   void load()
   poll = window.setInterval(() => {
-    if (rows.value.some(item => !terminal.has(item.status))) load()
+    const rowPending = rows.value.some(item => !terminal.has(item.status))
+    const versionPending = groups.value.some(group => group.versions.some(
+      item => !terminal.has(item.status) || item.pending,
+    ))
+    if (rowPending || versionPending || switchingId.value) load()
   }, 600)
 })
 onBeforeUnmount(() => {
@@ -364,7 +415,7 @@ watch([status, kind, title], () => {
           <button type="button" @click="openDialog('tags')">打标签</button>
           <button v-if="canEdit && currentFolder" type="button" @click="openDialog('folder')">整理文件夹</button>
           <button type="button" @click="openDialog('filter')">筛选</button>
-          <button type="button" @click="retryBatch">重试</button>
+          <button type="button" @click="retryBatch">批量重试</button>
         </div>
       </div>
       <input ref="file" type="file" multiple aria-label="选择文件" @change="sendFiles(($event.target as HTMLInputElement).files)" />
@@ -379,7 +430,19 @@ watch([status, kind, title], () => {
             <template v-for="item in rows" :key="item.id">
               <tr>
                 <td><input type="checkbox" :checked="selected.includes(item.id)" :aria-label="'选择 ' + item.title" @change="toggle(item.id)" /></td>
-                <td class="doc-name"><RouterLink :to="'/documents/' + item.id + '/preview'">{{ item.title }}</RouterLink></td>
+                <td class="doc-name">
+                  <RouterLink :to="'/documents/' + item.id + '/preview'">{{ item.title }}</RouterLink>
+                  <DocumentVersionGroup
+                    v-if="groupOf(item.id)"
+                    :title="item.title"
+                    :versions="groupOf(item.id)!.versions"
+                    :usage-bytes="groupOf(item.id)!.usage_bytes"
+                    :busy="Boolean(switchingId)"
+                    :notice="switchingGroup === groupOf(item.id)!.id ? versionNotice : ''"
+                    @switch="activateVersion(groupOf(item.id)!.id, $event)"
+                  />
+                  <button v-if="canEdit || item.visibility === 'personal'" type="button" @click="trash(item)">移入回收站</button>
+                </td>
                 <td>{{ item.doc_type.toUpperCase() }}</td>
                 <td>{{ formatSize(item.size_bytes) }}</td>
                 <td>
@@ -491,8 +554,8 @@ watch([status, kind, title], () => {
           <button type="button" @click="moveCurrent">移动到这里</button>
           <fieldset>
             <legend>删除文件夹</legend>
-            <label><input type="radio" name="folder-delete" value="keep" checked />保留子项，移到上一级</label>
-            <label><input type="radio" name="folder-delete" value="trash" disabled />连同子项移入回收站（待开发 · 阶段 13）</label>
+            <label><input v-model="deleteMode" type="radio" name="folder-delete" value="keep" />保留子项，移到上一级</label>
+            <label><input v-model="deleteMode" type="radio" name="folder-delete" value="trash" />连同子项移入回收站</label>
             <button type="button" @click="deleteCurrent">确认删除</button>
           </fieldset>
           <footer>
