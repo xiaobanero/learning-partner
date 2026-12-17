@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { api } from '../api/client'
 import { useAuth } from '../stores/auth'
 import { features } from './features'
 
@@ -26,6 +27,13 @@ router.beforeEach(async to => {
     try { await auth.load() } catch { auth.ready = true }
   }
   if (auth.mode === 'public' && !auth.user && !openPaths.has(to.path)) return '/login'
+  if (to.path !== '/' || auth.user?.role === 'member') return
+  try {
+    const status = await api<{ onboarded: boolean; models_ready: boolean; library_ready: boolean }>(
+      '/api/v1/onboarding'
+    )
+    if (!status.onboarded && (!status.models_ready || !status.library_ready)) return '/onboarding'
+  } catch { /* 读不到引导状态时保留当前页面。 */ }
 })
 
 router.afterEach(to => { document.title = String(to.name) + ' · 学习搭子' })

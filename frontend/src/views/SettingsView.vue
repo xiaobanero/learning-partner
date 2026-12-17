@@ -5,6 +5,7 @@ import ModelSettingsForm from '../components/ModelSettingsForm.vue'
 import PasswordForm from '../components/PasswordForm.vue'
 import { requestSettings, type Settings } from '../api/settings'
 import { requestLibraries, type Library } from '../api/libraries'
+import { deleteSample, onboardingStatus } from '../api/onboarding'
 import { reindexLibrary } from '../api/documents'
 import { useAuth } from '../stores/auth'
 
@@ -20,6 +21,8 @@ const error = ref('')
 const message = ref('')
 const saving = ref(false)
 const rebuilding = ref(false)
+const sampleReady = ref(false)
+const sampleNote = ref('')
 const zones = ['Asia/Shanghai','UTC','Asia/Tokyo','Asia/Hong_Kong','Europe/London','America/New_York']
 const advanced = computed(() => tab.value==='检索')
 watch([system,retrieval,tab], () => { error.value = message.value = '' }, { deep:true, flush:'sync' })
@@ -31,6 +34,17 @@ async function load() {
     saved.value = data
     retrieval.value = {...data.retrieval}
     system.value = {...data.system}
+    sampleReady.value = Boolean((await onboardingStatus()).sample)
+  } catch (failure) { error.value = (failure as Error).message }
+}
+
+async function removeSample() {
+  error.value = ''
+  sampleNote.value = ''
+  try {
+    await deleteSample()
+    sampleReady.value = false
+    sampleNote.value = '已删除示例库'
   } catch (failure) { error.value = (failure as Error).message }
 }
 
@@ -92,9 +106,14 @@ onMounted(async () => {
     <template v-else>
     <div class="page-heading">
       <h1>系统设置</h1>
-      <a v-if="saved" class="secondary" href="/api/v1/settings/export" download="settings.json"
-         title="仅导出已保存的非敏感参数，不含密钥和服务地址"><Download />导出配置</a>
+      <div class="page-actions">
+        <RouterLink to="/onboarding">重新打开向导</RouterLink>
+        <button v-if="sampleReady" type="button" @click="removeSample">删除示例库</button>
+        <a v-if="saved" class="secondary" href="/api/v1/settings/export" download="settings.json"
+           title="仅导出已保存的非敏感参数，不含密钥和服务地址"><Download />导出配置</a>
+      </div>
     </div>
+    <p v-if="sampleNote" role="status">{{ sampleNote }}</p>
     <div v-if="!saved" aria-live="polite">
       <template v-if="error"><p role="alert">{{ error }}</p><button @click="load">重新加载</button></template>
       <p v-else>正在读取设置…</p>
@@ -163,12 +182,13 @@ onMounted(async () => {
 
 <style>
 .settings { max-width: 1040px; }
-.settings .page-heading, .settings .group-title, .settings .actions, .settings .key-label,
+.settings .page-heading, .settings .page-actions, .settings .group-title, .settings .actions, .settings .key-label,
 .settings .feedback, .settings .ok, .settings .check, .setting-tabs {
   display: flex; align-items: center;
 }
 .settings .page-heading, .settings .key-label { justify-content: space-between; }
 .settings .page-heading { margin-bottom: 20px; }
+.settings .page-actions { gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .settings .primary, .settings .secondary {
   border: 1px solid #cbd6e7; background: white; border-radius: 8px; gap: 7px;
   font-size: 14px; padding: 0 15px; justify-content: center; height: 38px;

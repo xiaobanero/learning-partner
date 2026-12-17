@@ -5,6 +5,7 @@ import { BookOpen, Menu, Monitor, Moon, PanelLeftClose,
   PanelLeftOpen, Search, X } from 'lucide-vue-next'
 import { groups } from '../router/features'
 import { isHealthy } from '../api/client'
+import { onboardingStatus } from '../api/onboarding'
 import { useAuth } from '../stores/auth'
 import { modelStatus, requestSettings } from '../api/settings'
 import FeatureIcon from './FeatureIcon.vue'
@@ -19,6 +20,7 @@ const menuButton = ref<HTMLButtonElement>()
 const closeButton = ref<HTMLButtonElement>()
 const content = ref<HTMLElement>()
 const offline = ref(false)
+const waiting = ref(false)
 const narrow = window.matchMedia('(max-width: 959px)')
 function resetMenu() { menuOpen.value = false }
 async function toggleMenu(open: boolean) {
@@ -32,6 +34,9 @@ onMounted(async () => {
   if (!auth.ready) await auth.load().catch(() => undefined)
   if (!offline.value && auth.isAdmin && route.path !== '/settings') {
     void requestSettings().catch(() => undefined)
+  }
+  if (auth.user?.role === 'member') {
+    waiting.value = Boolean((await onboardingStatus().catch(() => null))?.waiting)
   }
 })
 onUnmounted(() => narrow.removeEventListener('change', resetMenu))
@@ -80,6 +85,7 @@ watch(() => route.path, async (_, old) => {
     </aside>
     <main ref="content" tabindex="-1" :inert="menuOpen">
       <p v-if="offline" role="alert">本机服务不可用，请检查服务后刷新页面。</p>
+      <p v-if="waiting">等待管理员完成设置</p>
       <slot />
     </main>
   </div>

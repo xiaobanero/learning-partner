@@ -21,7 +21,7 @@ include = ["app*"]
 exclude = ["app.static*"]
 
 [tool.setuptools.package-data]
-app = ["db/migrations/*.sql"]
+app = ["db/migrations/*.sql", "sample_data/*.json", "sample_data/documents/*.md"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

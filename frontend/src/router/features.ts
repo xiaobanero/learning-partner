@@ -55,7 +55,8 @@ export const features = [
     () => import('../views/InviteView.vue')),
   feature('/password-reset', '重置密码', 4, '通过一次性链接更新登录密码。', undefined,
     () => import('../views/PasswordResetView.vue')),
-  feature('/onboarding', '首启向导', 10, '配置学习模型并导入第一份资料。')
+  feature('/onboarding', '首启向导', 10, '配置学习模型并导入第一份资料。', undefined,
+    () => import('../views/OnboardingView.vue'))
 ]
 
 export const groups = ['学习', '知识', '练习', '系统'].map(label => ({

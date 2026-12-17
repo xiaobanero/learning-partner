@@ -46,6 +46,34 @@ async def init_admin(password: str):
         await db.close()
 
 
+async def seed():
+    from app.core.logging import start_log
+    from app.services.auth import Actor
+    from app.services.onboarding import Onboarding
+    from app.services.settings import Settings
+
+    data = data_directory()
+    db = await Database.open(data)
+    try:
+        logger = await asyncio.to_thread(start_log, data)
+        try:
+            settings = Settings(db, (data / ".secret").read_bytes(), logger)
+            await settings.load()
+            rows = await db.conn.execute_fetchall(
+                "SELECT id, username, role FROM app_user WHERE role='admin' AND enabled=1"
+            )
+            if len(rows) != 1:
+                raise CliError("需要恰好一个管理员")
+            actor = Actor(*rows[0])
+            await Onboarding(data, settings).import_sample(actor, extended=True)
+        finally:
+            for handler in logger.handlers[:]:
+                logger.removeHandler(handler)
+                handler.close()
+    finally:
+        await db.close()
+
+
 async def reset_admin_password(password: str):
     hashed = hash_password(password)
     stamp = timestamp()
@@ -72,8 +100,12 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init-admin")
     commands.add_parser("reset-admin-password")
+    commands.add_parser("seed")
     args = parser.parse_args(argv)
     try:
+        if args.command == "seed":
+            asyncio.run(seed())
+            return 0
         password = read_password()
         runner = init_admin if args.command == "init-admin" else reset_admin_password
         asyncio.run(runner(password))
