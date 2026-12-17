@@ -23,6 +23,27 @@ export interface DocumentContent {
   locations: { page: number | null; section: string; text: string }[]
 }
 
+export interface ReaderBlock {
+  chunk_id: string
+  seq: number
+  page: number | null
+  section: string
+  text: string
+}
+
+export interface ReaderDocument {
+  id: string
+  title: string
+  version: number
+  status: string
+  kb_id: string
+  page_count: number | null
+  blocks: ReaderBlock[]
+  download_url: string | null
+  can_reingest: boolean
+  location_notice: string | null
+}
+
 export const STATUS_LABEL: Record<string, string> = {
   pending: '排队中',
   parsing: '解析中',
@@ -97,6 +118,17 @@ export async function cancelDocument(id: string) {
   return read<StudyDocument>(await fetch(`/api/v1/documents/${encodeURIComponent(id)}/cancel`, {
     method: 'POST', headers: csrfHeaders(),
   }))
+}
+
+export async function loadReader(id: string, query: { chunk?: string; page?: string } = {}) {
+  const params = new URLSearchParams()
+  if (query.chunk) params.set('chunk', query.chunk)
+  if (query.page) params.set('page', query.page)
+  const suffix = params.size ? `?${params}` : ''
+  return (await read<ReaderDocument>(await fetch(
+    `/api/v1/documents/${encodeURIComponent(id)}/reader${suffix}`,
+    { cache: 'no-store' },
+  ))).data
 }
 
 export async function loadContent(id: string) {

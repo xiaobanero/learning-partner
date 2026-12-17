@@ -54,7 +54,7 @@ test('sidebar search shows a highlighted hit, empty filter, and request failure'
   await expect(hit.getByRole('button', { name: '讲解这段' })).toBeDisabled()
   await expect(page.getByRole('button', { name: '以此问题去问答' })).toBeEnabled()
   await hit.getByRole('link', { name: '定位原文' }).click()
-  await expect(page).toHaveURL(new RegExp('/documents/' + documentId + '/preview$'))
+  await expect(page).toHaveURL(new RegExp('/reader/' + documentId + '\\?chunk='))
   await expect(page.locator('main')).toContainText('flex-direction')
 
   await page.goto('/search')

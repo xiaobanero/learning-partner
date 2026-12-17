@@ -23,6 +23,12 @@ test('qa route is delivered in this phase', () => {
   expect(qa?.title).toBe('知识问答')
 })
 
+test('reader route is delivered in this phase', () => {
+  const reader = features.find(item => item.path === '/reader/:id')
+  expect(reader?.ready).toBe(true)
+  expect(reader?.title).toBe('对照阅读')
+})
+
 test('each planned route maps to one feature and delivery phase', () => {
   const entries = Object.entries(plan)
   expect(features.length).toBeGreaterThanOrEqual(entries.length)

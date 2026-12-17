@@ -42,7 +42,7 @@ const parts = computed(() => {
       </template>
     </p>
     <div class="actions">
-      <RouterLink :to="'/documents/' + hit.document_id + '/preview'">定位原文</RouterLink>
+      <RouterLink :to="'/reader/' + hit.document_id + '?chunk=' + hit.chunk_id">定位原文</RouterLink>
       <button type="button" disabled>讲解这段</button>
     </div>
   </article>

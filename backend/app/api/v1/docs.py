@@ -4,6 +4,7 @@ from fastapi.responses import StreamingResponse
 from app.api.deps import require_user
 from app.api.v1.settings import ok
 from app.services.documents import DocumentError
+from app.services.reader import Reader
 
 router = APIRouter(prefix="/api/v1")
 
@@ -70,6 +71,14 @@ async def rename(request: Request, doc_id: str):
     if request.headers.get("content-type", "").split(";", 1)[0].strip() != "application/json":
         raise DocumentError(422, "请使用 JSON 提交标题")
     return ok(await request.app.state.documents.rename(actor, doc_id, await request.json()))
+
+
+@router.get("/documents/{doc_id}/reader")
+async def read_reader(request: Request, doc_id: str, chunk: str = "", page: str = ""):
+    actor = await require_user(request)
+    return ok(await Reader(request.app.state.documents).open(
+        actor, doc_id, chunk or None, page or None
+    ))
 
 
 @router.get("/documents/{doc_id}/content")

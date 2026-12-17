@@ -45,6 +45,11 @@ export default defineConfig({
       url: 'http://127.0.0.1:18737/api/v1/health'
     },
     {
+      command: 'python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18739 --no-access-log',
+      env: { APP_DATA_DIR: mkdtempSync(join(tmpdir(), 'study-buddy-reader-')), ACCESS_MODE: 'local', TAVILY_BASE_URL: 'http://127.0.0.1:18732' },
+      url: 'http://127.0.0.1:18739/api/v1/health'
+    },
+    {
       command: 'python -m tests.serve_public',
       cwd: join(fileURLToPath(new URL('.', import.meta.url)), '../backend'),
       url: 'https://127.0.0.1:18734/api/v1/health',

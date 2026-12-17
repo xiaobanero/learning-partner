@@ -1,5 +1,13 @@
 import { expect, test } from 'vitest'
+import { questionBody } from '../api/qa'
 import { qaEntry } from './qa'
+
+test('reader questions keep the existing ask body and add only this document', () => {
+  expect(questionBody('什么是学习')).toEqual({ question: '什么是学习' })
+  expect(questionBody('这段是什么', 'doc-1')).toEqual({
+    question: '这段是什么', document_id: 'doc-1',
+  })
+})
 
 test('search opens qa with the same library and question before any send', () => {
   expect(qaEntry('kb-1', ' 什么是学习 ')).toEqual({

@@ -11,7 +11,7 @@ const start = snippet.indexOf('主轴')
 test('hit text is escaped and marked from snippet offsets', async () => {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/documents/:id/preview', component: { template: '<div />' } }],
+    routes: [{ path: '/reader/:id', component: { template: '<div />' } }],
   })
   const app = createSSRApp(SearchHit, {
     hit: {
@@ -28,11 +28,11 @@ test('hit text is escaped and marked from snippet offsets', async () => {
     },
   })
   app.use(router)
-  await router.push('/documents/doc-1/preview')
+  await router.push('/reader/doc-1')
   await router.isReady()
   const html = await renderToString(app)
   expect(html).toMatch(/<mark[^>]*>主轴<\/mark>/)
-  expect(html).toContain('href="/documents/doc-1/preview"')
+  expect(html).toContain('href="/reader/doc-1?chunk=chunk-1"')
   expect(html).toContain('定位原文')
   expect(html).toContain('讲解这段')
   expect(html).toContain('disabled')

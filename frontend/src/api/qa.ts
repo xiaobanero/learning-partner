@@ -2,6 +2,7 @@ import { csrfHeaders } from './client'
 
 export interface QaSource {
   document_id?: string
+  chunk_id?: string
   title?: string
   url?: string
   page_no?: number | null
@@ -68,6 +69,12 @@ export async function createSession(kbId: string) {
   return ok<QaSession>(response)
 }
 
+export function questionBody(question: string, documentId?: string) {
+  const body: { question: string; document_id?: string } = { question }
+  if (documentId) body.document_id = documentId
+  return body
+}
+
 export async function readSession(id: string) {
   const response = await fetch('/api/v1/qa/sessions/' + encodeURIComponent(id), { cache: 'no-store' })
   return ok<QaSession>(response)
@@ -94,11 +101,12 @@ async function readSse(response: Response, onEvent: (event: string, data: Record
 
 export async function streamMessage(
   sessionId: string, question: string, onEvent: (event: string, data: Record<string, unknown>) => void,
+  documentId?: string,
 ) {
   const response = await fetch(`/api/v1/qa/sessions/${sessionId}/messages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
-    body: JSON.stringify({ question }),
+    body: JSON.stringify(questionBody(question, documentId)),
   })
   await readSse(response, onEvent)
 }
