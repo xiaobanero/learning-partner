@@ -34,6 +34,14 @@ def test_duplicate_scores_are_pooled():
     assert fit_mapping([(.2,0),(.2,1),(.8,1)])[0] == [.2,.5]
 
 
+def test_point_excerpt_is_one_line_and_stops_at_300_characters():
+    from app.rag.qa import point_excerpt
+
+    assert point_excerpt("  甲  \n 乙  ") == "甲 乙"
+    assert point_excerpt("甲" * 301) == "甲" * 300
+    assert point_excerpt(None) == ""
+
+
 def test_graph_recall_keeps_fifteen_authorized_name_matches():
     from app.rag.qa import graph_rank
 

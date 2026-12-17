@@ -16,6 +16,11 @@ from app.rag.search import _candidates, _libraries, _partitions
 from app.rag.websearch import search as web_search
 
 
+def point_excerpt(text, limit=300):
+    collapsed = " ".join(str(text or "").split())
+    return collapsed[:limit]
+
+
 def graph_rank(query, node_names, candidates, limit=15):
     if not isinstance(query, str):
         return []
@@ -195,12 +200,12 @@ async def evidence(state, actor, kb_id, question, history, document_id=None):
         if remaining<=0:
             break
         context += block.encode('utf-8')[:remaining].decode('utf-8','ignore')
-        sources.append({k:row[k] for k in ('document_id','chunk_id','title','page_no','kb_id')}|{'score':score,'raw_score':raw})
+        sources.append({k:row[k] for k in ('document_id','chunk_id','title','page_no','kb_id')}|{'score':score,'raw_score':raw,'excerpt':point_excerpt(row['text'])})
     if sources:
         return 'kb',sources,context,''
     results = await web_search(state,question)
     if results:
-        sources = [{'title':r.get('title',''),'url':r['url']} for r in results]
+        sources = [{'title':r.get('title',''),'url':r['url'],'excerpt':point_excerpt(r.get('content'))} for r in results]
         context = '\n'.join(r['content'] for r in results).encode()[:3000].decode('utf-8','ignore')
         return 'web',sources,context,reason
     return 'common',[],'',reason

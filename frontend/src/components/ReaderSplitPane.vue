@@ -65,6 +65,7 @@ onUnmounted(() => window.removeEventListener('resize', measure))
     <button type="button" role="tab" :aria-selected="panel === 'explain'" @click="panel = 'explain'">讲解</button>
     <button type="button" role="tab" :aria-selected="panel === 'notes'" @click="panel = 'notes'">笔记</button>
     <button type="button" role="tab" :aria-selected="panel === 'chat'" @click="panel = 'chat'">对话</button>
+    <button type="button" role="tab" :aria-selected="panel === 'points'" @click="panel = 'points'">要点</button>
   </div>
   <div class="reader-desk" :class="{ narrow, collapsed }" :style="deskStyle">
     <div v-show="!narrow || panel === 'text'" class="text-column">
@@ -90,6 +91,7 @@ onUnmounted(() => window.removeEventListener('resize', measure))
         <button type="button" role="tab" :aria-selected="panel === 'explain'" @click="panel = 'explain'">讲解</button>
         <button type="button" role="tab" :aria-selected="panel === 'notes'" @click="panel = 'notes'">笔记</button>
         <button type="button" role="tab" :aria-selected="panel === 'chat'" @click="panel = 'chat'">对话</button>
+        <button type="button" role="tab" :aria-selected="panel === 'points'" @click="panel = 'points'">要点</button>
         <button type="button" class="fold" @click="collapsed = true">折叠侧栏</button>
       </div>
       <div v-show="panel === 'explain'" role="tabpanel">
@@ -100,6 +102,9 @@ onUnmounted(() => window.removeEventListener('resize', measure))
       </div>
       <div v-show="panel === 'chat'" role="tabpanel">
         <slot name="chat" />
+      </div>
+      <div v-show="panel === 'points'" role="tabpanel">
+        <slot name="points" />
       </div>
     </div>
   </div>

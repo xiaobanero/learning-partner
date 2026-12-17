@@ -83,6 +83,7 @@ def test_rerank_evidence_threshold_and_calibration_status(client):
     response = client.post(f'/api/v1/qa/sessions/{sid}/messages',json={'question':'问题'})
     assert '根据关键字问题' in response.text
     assert 'reference.txt' in response.text
+    assert '问题的答案是蓝色' in response.text
 
 
 def test_calibration_is_invalid_after_threshold_changes(client):

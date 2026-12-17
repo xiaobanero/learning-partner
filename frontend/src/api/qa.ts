@@ -5,6 +5,7 @@ export interface QaSource {
   chunk_id?: string
   title?: string
   url?: string
+  excerpt?: string
   page_no?: number | null
   score?: number
   kb_id?: string

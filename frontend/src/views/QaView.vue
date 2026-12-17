@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import QaTranscript from '../components/QaTranscript.vue'
+import KnowledgePoints from '../components/KnowledgePoints.vue'
+import PointSplit from '../components/PointSplit.vue'
+import { pointNote } from '../components/knowledgePoints'
 import { requestLibraries, type Library } from '../api/libraries'
-import { listNotes, type Note } from '../api/notes'
+import { createNote, listNotes, type Note } from '../api/notes'
+import type { QaSource } from '../api/qa'
 import { useQa } from '../stores/qa'
 import type { QaMessage } from '../api/qa'
 
@@ -14,6 +17,10 @@ const libraries = ref<Library[]>([])
 const notes = ref<Note[]>([])
 const noteId = ref('')
 const loadError = ref('')
+const pointsPanel = ref('conversation')
+const pointsCollapsed = ref(false)
+const savedPoints = ref<Record<string, string>>({})
+const savingPoint = ref('')
 
 function queryText(name: string) {
   const value = route.query[name]
@@ -44,7 +51,22 @@ async function load(restore: boolean) {
 
 onMounted(() => load(true))
 
+async function favoritePoint(key: string, source: QaSource) {
+  if (savingPoint.value) return
+  savingPoint.value = key
+  try {
+    const note = await createNote(pointNote(source, qa.libraryId))
+    savedPoints.value = { ...savedPoints.value, [key]: note.id }
+    await loadNotes()
+  } catch (failure) {
+    qa.error = (failure as Error).message
+  } finally {
+    savingPoint.value = ''
+  }
+}
+
 async function chooseLibrary(id: string) {
+  savedPoints.value = {}
   await router.replace({ path: '/qa', query: { kb_id: id, q: qa.question } })
   await qa.openLibrary(id, false)
   await loadNotes()
@@ -74,7 +96,7 @@ async function excerpt(mode: 'new' | 'append' | 'document', message: QaMessage) 
 <template>
   <div class="page qa-page">
     <h1>知识问答</h1>
-    <aside class="sessions">
+    <section class="sessions">
       <label>知识库
         <select :value="qa.libraryId" @change="chooseLibrary(($event.target as HTMLSelectElement).value)">
           <option v-for="item in libraries" :key="item.id" :value="item.id">{{ item.name }}</option>
@@ -89,7 +111,9 @@ async function excerpt(mode: 'new' | 'append' | 'document', message: QaMessage) 
         </li>
       </ul>
       <p v-if="qa.libraryId && !qa.sessions.length">这个库还没有会话。</p>
-    </aside>
+    </section>
+    <PointSplit v-model:panel="pointsPanel" v-model:collapsed="pointsCollapsed">
+    <template #conversation>
     <section class="conversation">
       <p v-if="loadError || qa.error" role="alert">{{ loadError || qa.error }}</p>
       <article>
@@ -97,7 +121,7 @@ async function excerpt(mode: 'new' | 'append' | 'document', message: QaMessage) 
         <div v-for="message in qa.messages" :key="message.id || message.question" class="turn">
           <h2>{{ message.question }}</h2>
           <p class="answer">{{ message.answer }}</p>
-          <QaTranscript :mode="message.mode" :sources="message.sources" />
+          <p class="hint">检索到的片段在要点栏，按问题分开。</p>
           <div v-if="message.id && message.answer" class="actions">
             <button type="button" @click="copy(message.answer)">复制</button>
             <button type="button" :disabled="qa.streaming" @click="qa.retry(message.id)">重新生成</button>
@@ -126,13 +150,24 @@ async function excerpt(mode: 'new' | 'append' | 'document', message: QaMessage) 
         </div>
       </form>
     </section>
+    </template>
+    <template #points>
+      <KnowledgePoints
+        :messages="qa.messages"
+        :library-id="qa.libraryId"
+        :saved="savedPoints"
+        :saving="savingPoint"
+        @favorite="favoritePoint"
+      />
+    </template>
+    </PointSplit>
   </div>
 </template>
 
 <style scoped>
 .qa-page {
-  max-width: 1120px; min-width: 0;
-  display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 16px;
+  max-width: none; min-width: 0;
+  display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; align-items: start;
 }
 h1 { grid-column: 1 / -1; font-size: 28px; }
 .sessions, .conversation, article, textarea, select, button, a { min-width: 0; max-width: 100%; }
@@ -151,11 +186,12 @@ textarea { resize: vertical; }
 .turn + .turn { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 h2 { font-size: 16px; margin-bottom: 8px; overflow-wrap: anywhere; }
 .answer { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.hint { color: var(--subtle); font-size: 13px; margin-top: 8px; }
 .actions, .exports { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .exports a { color: var(--action); }
 form { display: grid; gap: 10px; margin-top: 16px; }
 button[type=submit] { background: var(--action); color: white; padding: 8px 16px; border-radius: 8px; }
-@media (max-width: 800px) {
+@media (max-width: 1023px) {
   .qa-page { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

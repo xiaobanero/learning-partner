@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import QaTranscript from '../components/QaTranscript.vue'
+import KnowledgePoints from '../components/KnowledgePoints.vue'
 import ReaderSelectionActions from '../components/ReaderSelectionActions.vue'
 import ReaderSplitPane from '../components/ReaderSplitPane.vue'
 import { readFavorite, writeFavorite } from '../components/readerFavorite'
+import { pointNote } from '../components/knowledgePoints'
 import { selectionState } from '../components/readerSelection'
 import { loadReader, retryDocument, STATUS_LABEL, type ReaderDocument } from '../api/documents'
 import { createNote, ingestNote, listNotes, type Note } from '../api/notes'
@@ -15,6 +16,7 @@ interface Turn {
   question: string
   answer: string
   mode: string
+  status: string
   sources: QaSource[]
 }
 
@@ -37,6 +39,8 @@ const asking = ref(false)
 const chatError = ref('')
 const sessionId = ref('')
 const turns = ref<Turn[]>([])
+const savedPoints = ref<Record<string, string>>({})
+const savingPoint = ref('')
 const textRoot = ref<HTMLElement>()
 const textScroll = ref<HTMLElement>()
 
@@ -147,7 +151,7 @@ async function ask(text: string) {
   if (text === selection.value && !selectionState(value).allowed) return
   chatError.value = ''
   panel.value = 'chat'
-  const index = turns.value.push({ question: value, answer: '', mode: '', sources: [] }) - 1
+  const index = turns.value.push({ question: value, answer: '', mode: '', status: '', sources: [] }) - 1
   asking.value = true
   try {
     if (!sessionId.value) sessionId.value = (await createSession(doc.value.kb_id)).id
@@ -157,13 +161,34 @@ async function ask(text: string) {
       if (event === 'meta') current.mode = String(data.mode || '')
       else if (event === 'delta') current.answer += String(data.text || '')
       else if (event === 'sources') current.sources = Array.isArray(data.sources) ? data.sources as QaSource[] : []
-      else if (event === 'error') chatError.value = String(data.message || '生成中断，请稍后重试')
+      else if (event === 'done') current.status = 'done'
+      else if (event === 'error') {
+        current.status = 'error'
+        chatError.value = String(data.message || '生成中断，请稍后重试')
+      }
     }, doc.value.id)
+    if (turns.value[index] && !turns.value[index].status) turns.value[index].status = 'done'
     if (text === question.value) question.value = ''
   } catch (failure) {
     chatError.value = (failure as Error).message
   } finally {
     asking.value = false
+  }
+}
+
+async function favoritePoint(key: string, source: QaSource) {
+  if (!doc.value || savingPoint.value) return
+  savingPoint.value = key
+  try {
+    const created = await createNote(pointNote(source, doc.value.kb_id))
+    savedPoints.value = { ...savedPoints.value, [key]: created.id }
+    if (source.document_id === doc.value.id) {
+      notes.value = [created, ...notes.value.filter(item => item.id !== created.id)]
+    }
+  } catch (failure) {
+    chatError.value = (failure as Error).message
+  } finally {
+    savingPoint.value = ''
   }
 }
 
@@ -292,7 +317,7 @@ watch(panel, value => {
             <article v-for="(turn, index) in turns" :key="index">
               <h2>{{ turn.question }}</h2>
               <p class="answer">{{ turn.answer }}</p>
-              <QaTranscript v-if="turn.sources.length || turn.mode" :mode="turn.mode" :sources="turn.sources" />
+              <p class="hint">检索到的片段在要点栏，按问题分开。</p>
             </article>
             <form @submit.prevent="ask(question)">
               <label>向当前文档提问
@@ -301,6 +326,15 @@ watch(panel, value => {
               <button type="submit" :disabled="asking || !question.trim()">发送</button>
             </form>
           </div>
+        </template>
+        <template #points>
+          <KnowledgePoints
+            :messages="turns"
+            :library-id="doc.kb_id"
+            :saved="savedPoints"
+            :saving="savingPoint"
+            @favorite="favoritePoint"
+          />
         </template>
       </ReaderSplitPane>
     </template>
@@ -326,6 +360,7 @@ h1 { font-size: 22px; overflow-wrap: anywhere; }
 .notes ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .notes li, .chat form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .answer { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.hint { color: var(--subtle); font-size: 13px; }
 textarea { width: 100%; border: 1px solid #cbd6e6; border-radius: 8px; padding: 8px; font: inherit; }
 button[type=submit] { background: var(--action); color: white; border-radius: 8px; padding: 8px 14px; }
 @keyframes reader-locate {
