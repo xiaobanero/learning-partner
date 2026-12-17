@@ -140,7 +140,7 @@ test('narrow reader uses tabs and reduced motion still shows the chunk', async (
     if (request.url().includes('/api/v1/qa') || request.url().includes('/explain')) calls.push(request.url())
   })
   await page.getByRole('tab', { name: '讲解' }).click()
-  await expect(page.getByText('待开发 · 阶段 15')).toBeVisible()
+  await expect(page.getByText('选中原文后可以深度讲解')).toBeVisible()
   expect(calls).toEqual([])
   await page.getByRole('tab', { name: '原文' }).click()
   const located = page.locator('[data-located="true"]')

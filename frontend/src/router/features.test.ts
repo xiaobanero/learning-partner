@@ -35,6 +35,12 @@ test('recycle route is delivered in this phase', () => {
   expect(recycle?.title).toBe('回收站')
 })
 
+test('explain route is delivered in this phase', () => {
+  const explain = features.find(item => item.path === '/explain')
+  expect(explain?.ready).toBe(true)
+  expect(explain?.title).toBe('深度讲解')
+})
+
 test('skills route is delivered in this phase', () => {
   const skills = features.find(item => item.path === '/skills')
   expect(skills?.ready).toBe(true)

@@ -25,3 +25,11 @@ test('a selection of 12001 characters asks to split the chapter and does not sub
   expect(note).toContain('disabled')
   expect(explain).toContain('disabled')
 })
+
+test('a short selection enables deep explanation', async () => {
+  const html = await renderToString(createSSRApp(ReaderSelectionActions, { text: '事件循环先执行同步代码' }))
+  const buttons = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].map(match => match[0])
+  const explain = buttons.find(button => button.includes('深度讲解'))
+  expect(explain).toBeTruthy()
+  expect(explain).not.toContain('disabled')
+})

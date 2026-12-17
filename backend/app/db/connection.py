@@ -47,6 +47,7 @@ class Database:
                 "0009_organization.sql",
                 "0010_document_lifecycle.sql",
                 "0011_skills.sql",
+                "0012_explain.sql",
             )
             if not 0 <= version <= len(migrations):
                 raise RuntimeError(f"Unsupported schema version: {version}")

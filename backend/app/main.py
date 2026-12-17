@@ -7,12 +7,14 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
+from .agents.explain import ExplainError
 from .api.csrf import CsrfGuard
 from .api.deps import resolve
 from .api.v1 import (
     auth,
     doc_groups,
     docs,
+    explain,
     folders,
     kb,
     members,
@@ -38,6 +40,7 @@ from .services.access import Access, AccessDenied
 from .services.auth import Auth, AuthError
 from .services.document_versions import DocumentVersions
 from .services.documents import DocumentError, Documents
+from .services.explain import Explain
 from .services.libraries import Libraries, LibraryError
 from .services.notes import NoteError, Notes
 from .services.onboarding import Onboarding
@@ -84,6 +87,7 @@ def create_app(static: Path | None = None) -> FastAPI:
                 app.state.qa = QA(app.state)
                 app.state.skills = Skills(data, db)
                 await app.state.skills.startup()
+                app.state.explain = Explain(app.state)
                 await app.state.documents.recover()
                 app.state.lifecycle.start()
                 try:
@@ -109,6 +113,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.add_exception_handler(NoteError, note_error)
     app.add_exception_handler(SearchError, search_error)
     app.add_exception_handler(SkillError, skill_error)
+    app.add_exception_handler(ExplainError, explain_error)
     app.add_exception_handler(ConfirmationRequired, settings.confirmation)
     app.include_router(auth.router)
     app.include_router(members.router)
@@ -125,6 +130,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.include_router(qa.router)
     app.include_router(sample.router)
     app.include_router(skills.router)
+    app.include_router(explain.router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):
@@ -181,3 +187,8 @@ async def search_error(request: Request, exc: SearchError):
 
 async def skill_error(request: Request, exc: SkillError):
     return error(422, 1001, exc.message)
+
+
+async def explain_error(request: Request, exc: ExplainError):
+    code = {403: 1004, 409: 2009, 422: 1001}.get(exc.status, 1000)
+    return error(exc.status, code, exc.message)

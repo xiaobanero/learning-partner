@@ -432,6 +432,7 @@ watch([status, kind, title], () => {
                 <td><input type="checkbox" :checked="selected.includes(item.id)" :aria-label="'选择 ' + item.title" @change="toggle(item.id)" /></td>
                 <td class="doc-name">
                   <RouterLink :to="'/documents/' + item.id + '/preview'">{{ item.title }}</RouterLink>
+                  <RouterLink :to="'/explain?document_id=' + item.id + '&target=document'">整篇讲解</RouterLink>
                   <DocumentVersionGroup
                     v-if="groupOf(item.id)"
                     :title="item.title"

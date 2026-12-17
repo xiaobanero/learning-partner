@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { explainHref } from '../api/explain'
 import type { SearchHit } from '../api/search'
 
 const props = defineProps<{ hit: SearchHit }>()
@@ -43,7 +44,7 @@ const parts = computed(() => {
     </p>
     <div class="actions">
       <RouterLink :to="'/reader/' + hit.document_id + '?chunk=' + hit.chunk_id">定位原文</RouterLink>
-      <button type="button" disabled>讲解这段</button>
+      <RouterLink :to="explainHref(hit.document_id, hit.chunk_id)">讲解这段</RouterLink>
     </div>
   </article>
 </template>

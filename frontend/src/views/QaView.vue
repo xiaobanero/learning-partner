@@ -53,6 +53,7 @@ function queryText(name: string) {
 }
 
 qa.question = queryText('q')
+qa.documentId = queryText('document_id')
 if (queryText('kb_id')) qa.libraryId = queryText('kb_id')
 
 async function loadNotes() {
@@ -75,7 +76,10 @@ async function load(restore: boolean) {
   }
 }
 
-onMounted(() => load(true))
+onMounted(async () => {
+  await load(true)
+  if (qa.documentId && qa.question.trim() && !qa.streaming) await qa.send(askScope())
+})
 
 async function favoritePoint(key: string, source: QaSource) {
   if (savingPoint.value) return
@@ -92,6 +96,7 @@ async function favoritePoint(key: string, source: QaSource) {
 }
 
 async function chooseLibrary(id: string) {
+  qa.documentId = ''
   savedPoints.value = {}
   await router.replace({ path: '/qa', query: { kb_id: id, q: qa.question } })
   await qa.openLibrary(id, false)

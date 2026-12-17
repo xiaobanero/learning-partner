@@ -59,7 +59,7 @@ test('keyboard opens a page, a document, and a located snippet', async ({ page }
   await expect(dialog.getByRole('heading', { name: '页面' })).toBeVisible()
   await expect(dialog.getByRole('heading', { name: '文档' })).toBeVisible()
   await expect(dialog.getByRole('heading', { name: '知识片段' })).toBeVisible()
-  await expect(dialog.getByRole('option', { name: '深度讲解' })).toHaveCount(0)
+  await expect(dialog.getByRole('option', { name: '深度讲解' })).toBeVisible()
   await expect(dialog.getByRole('option', { name: '系统设置' })).toBeVisible()
 
   await dialog.getByRole('textbox', { name: '搜索或跳转' }).fill('知识问答')

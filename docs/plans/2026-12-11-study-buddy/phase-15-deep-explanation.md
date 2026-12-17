@@ -1,6 +1,6 @@
 # 阶段 15 · 深度讲解
 
-**Status:** Not Started
+**Status:** In Progress
 
 **手动验收** · 待确认
 
@@ -18,21 +18,21 @@
 
 **Files:** `backend/app/agents/explain.py`、`backend/app/services/explain.py`、`backend/app/api/v1/explain.py`、`backend/tests/test_explain.py`、`backend/app/api/v1/members.py`、`frontend/src/views/LibraryDocumentsView.vue`
 
-- [ ] 按 §6.5 先测 selection/document/chunk 三种输入、不同水平、五段标题、无权资料和单次选区 >12000 字拒绝。保留授权来源与当前技能版本。长文分章节在预算内生成再合并，输出缺段时反馈可重试错误。
-- [ ] 使用 `builtin.explain` 或生效导入版。讲解结果附拥有者、库和来源，允许按默认标题另存笔记；继续追问携带同一授权资料范围。
-- [ ] `POST /explain` 逐段 SSE 返回，一次调用上限 12000 字。按 §6.5 逐字校验五个标题、至少 2 个类比、3–5 个易错点和 3 个可点击追问。临时结果绑定账号、库、来源与生成 ID，保存笔记前再次验权。
+- [x] 按 §6.5 先测 selection/document/chunk 三种输入、不同水平、五段标题、无权资料和单次选区 >12000 字拒绝。保留授权来源与当前技能版本。长文分章节在预算内生成再合并，输出缺段时反馈可重试错误。
+- [x] 使用 `builtin.explain` 或生效导入版。讲解结果附拥有者、库和来源，允许按默认标题另存笔记；继续追问携带同一授权资料范围。
+- [x] `POST /explain` 逐段 SSE 返回，一次调用上限 12000 字。按 §6.5 逐字校验五个标题、至少 2 个类比、3–5 个易错点和 3 个可点击追问。临时结果绑定账号、库、来源与生成 ID，保存笔记前再次验权。
 
 ### 15.2 交付独立页和选区讲解
 
 **Files:** `frontend/src/views/ExplainView.vue`、`frontend/src/components/ExplanationResult.vue`、`frontend/src/views/ReaderView.vue`、`frontend/src/views/SearchView.vue`、`frontend/e2e/phase-15.spec.ts`
 
-- [ ] 接通整篇、选区和搜索片段入口，阅读页「讲解」Tab 与独立页复用结果组件。显示入门/进阶/专家、生成中、五段内容、来源、失败重试、复制及存为笔记。
-- [ ] 确认生成失败时保留用户所选范围，切换技能后展示实际版本。相关正文中的引用打开有权的阅读位置。
+- [x] 接通整篇、选区和搜索片段入口，阅读页「讲解」Tab 与独立页复用结果组件。显示入门/进阶/专家、生成中、五段内容、来源、失败重试、复制及存为笔记。
+- [x] 确认生成失败时保留用户所选范围，切换技能后展示实际版本。相关正文中的引用打开有权的阅读位置。
 
 ## 自动验证
 
-- [ ] `python -m pytest backend/tests/test_explain.py`。预期输入权限、五段输出和保存通过。
-- [ ] `npm --prefix frontend run e2e -- e2e/phase-15.spec.ts`。预期整篇与段落讲解、保存和追问通过。
+- [x] `python -m pytest backend/tests/test_explain.py`。预期输入权限、五段输出和保存通过。
+- [x] `npm --prefix frontend run e2e -- e2e/phase-15.spec.ts`。预期整篇与段落讲解、保存和追问通过。
 
 本阶段结束时，再执行[索引中的公共回归命令](study-buddy.md#公共验证命令)。
 
@@ -54,8 +54,12 @@
 
 ## Phase Completion Checklist
 
-- [ ] 15.1、15.2 逐项留存失败与通过证据或约定的替代检查。定向测试和[公共回归](study-buddy.md#公共验证命令)通过。
+- [x] 15.1、15.2 逐项留存失败与通过证据或约定的替代检查。定向测试和[公共回归](study-buddy.md#公共验证命令)通过。
 - [ ] 复现本页操作与异常路径，核对回退方式，记录实际环境、版本、证据和[联动项](study-buddy.md#跨阶段联动验收)。
 - [ ] 用户手动确认通过后，按[签收规则](study-buddy.md#执行和手动确认)同步本页和索引。
 
-**验收记录** · 尚未验收。执行时按[记录格式](study-buddy.md#验收环境与记录)追加，保留失败和复测历史。
+## 验收记录
+
+| 日期与验收人 | 应用版本与环境 | 角色、样本和步骤编号 | 预期与实测 | 证据位置 | 结论与复测 |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-17 22:22 +08，开发复核 | Windows 10；项目虚拟环境 Python 3.12；Node 20；Playwright 使用本地替身模型。基线 `64c9cdf`。开工前正式库快照在系统临时目录 `study-buddy-phase14-snapshot-20261217-before15`。迁移 0012 先在临时 schema 11 库验证，重启本机应用后正式库为 schema 12 | 15.1、15.2 自动测试。本机从「10.9.docx」进入整篇讲解，再打开阅读页讲解页。本地管理员，知识库「计算机八股文」 | 讲解测试 12 项通过。后端共 213 项通过，Ruff 通过，前端单测 50 项通过，Playwright 34 项通过。整篇讲解返回五个标题，技能为 builtin.explain 1.0.0，延伸追问指向同一文档的问答，来源打开阅读位置。阅读页讲解页在未选中时显示「选中原文后可以深度讲解」。原有 3 份文档和「c语言」文件夹仍在。这次整篇讲解写入了一条讲解记录，没有存成笔记 | 本机命令输出和浏览器页面 | 自动检查通过。选区讲解、超过 12000 字、保存笔记、技能切换、中途撤权、1440/768 留待手动验收。导图、出题和路径规划的真实输出仍留到阶段 17、18、21 |

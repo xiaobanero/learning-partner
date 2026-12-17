@@ -22,6 +22,7 @@ export const useQa = defineStore('qa', () => {
   const streaming = ref(false)
   const error = ref('')
   const activeMessage = ref('')
+  const documentId = ref('')
 
   function apply(event: string, data: Record<string, unknown>, index: number) {
     const current = messages.value[index]
@@ -92,7 +93,9 @@ export const useQa = defineStore('qa', () => {
     const index = messages.value.length - 1
     streaming.value = true
     try {
-      await streamMessage(sid, text, (event, data) => apply(event, data, index), undefined, scope)
+      await streamMessage(
+        sid, text, (event, data) => apply(event, data, index), documentId.value || undefined, scope,
+      )
       question.value = ''
       await refreshList()
     } catch (failure) {
@@ -144,7 +147,7 @@ export const useQa = defineStore('qa', () => {
   }
 
   return {
-    libraryId, sessions, sessionId, messages, question, streaming, error,
+    libraryId, documentId, sessions, sessionId, messages, question, streaming, error,
     openLibrary, open, send, stop, retry, excerpt,
   }
 })

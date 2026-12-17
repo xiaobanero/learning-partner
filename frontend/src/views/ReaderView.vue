@@ -8,6 +8,11 @@ import { readFavorite, writeFavorite } from '../components/readerFavorite'
 import { pointNote } from '../components/knowledgePoints'
 import { selectionState } from '../components/readerSelection'
 import { loadReader, retryDocument, STATUS_LABEL, type ReaderDocument } from '../api/documents'
+import {
+  emptyExplain, reduceExplain, saveExplainNote, streamExplain,
+  type ExplainLevel, type ExplainScope, type ExplainState,
+} from '../api/explain'
+import ExplanationResult from '../components/ExplanationResult.vue'
 import { createNote, ingestNote, listNotes, type Note } from '../api/notes'
 import { createSession, streamMessage, type QaSource } from '../api/qa'
 import { useAuth } from '../stores/auth'
@@ -43,6 +48,7 @@ const savedPoints = ref<Record<string, string>>({})
 const savingPoint = ref('')
 const textRoot = ref<HTMLElement>()
 const textScroll = ref<HTMLElement>()
+const explainState = ref<ExplainState>(emptyExplain())
 
 const pageCount = computed(() => doc.value?.page_count || 0)
 const locatedId = computed(() => typeof route.query.chunk === 'string' ? route.query.chunk : '')
@@ -192,6 +198,54 @@ async function favoritePoint(key: string, source: QaSource) {
   }
 }
 
+async function runExplain(scope: ExplainScope) {
+  panel.value = 'explain'
+  explainState.value = { ...emptyExplain(scope.level), generating: true, scope }
+  try {
+    await streamExplain(scope, (event, data) => {
+      explainState.value = reduceExplain(explainState.value, event, data)
+    })
+    if (explainState.value.generating) explainState.value = { ...explainState.value, generating: false }
+  } catch (failure) {
+    explainState.value = reduceExplain(explainState.value, 'error', {
+      message: (failure as Error).message, retryable: true, scope,
+    })
+  }
+}
+
+async function explainSelection(text: string) {
+  if (!doc.value) return
+  await runExplain({
+    target: 'selection', document_id: doc.value.id, chunk_id: null,
+    level: explainState.value.level, text,
+  })
+}
+
+async function setExplainLevel(level: ExplainLevel) {
+  const scope = explainState.value.scope
+  if (!scope) {
+    explainState.value = { ...explainState.value, level }
+    return
+  }
+  await runExplain({ ...scope, level })
+}
+
+async function copyExplain() {
+  const text = explainState.value.sections.map(section => `${section.heading}\n${section.text}`).join('\n\n')
+  await navigator.clipboard?.writeText(text).catch(() => undefined)
+}
+
+async function saveExplain() {
+  if (!explainState.value.id) return
+  try {
+    await saveExplainNote(explainState.value.id)
+    await loadNotes()
+    panel.value = 'notes'
+  } catch (failure) {
+    explainState.value = { ...explainState.value, error: (failure as Error).message }
+  }
+}
+
 async function saveSelection(text: string) {
   if (!doc.value || !selectionState(text).allowed) return
   error.value = ''
@@ -291,13 +345,30 @@ watch(panel, value => {
                   @ask="ask"
                   @note="saveSelection"
                   @copy="copySelection"
+                  @explain="explainSelection"
                 />
               </div>
             </div>
           </div>
         </template>
         <template #explain>
-          <p>待开发 · 阶段 15</p>
+          <ExplanationResult
+            v-if="explainState.scope"
+            :level="explainState.level"
+            :generating="explainState.generating"
+            :error="explainState.error"
+            :sections="explainState.sections"
+            :followups="explainState.followups"
+            :sources="explainState.sources"
+            :skill-label="explainState.skillLabel"
+            :kb-id="explainState.kbId || doc?.kb_id"
+            :document-id="explainState.scope.document_id"
+            @level="setExplainLevel"
+            @retry="explainState.scope && runExplain({ ...explainState.scope, level: explainState.level })"
+            @copy="copyExplain"
+            @save="saveExplain"
+          />
+          <p v-else>选中原文后可以深度讲解</p>
         </template>
         <template #notes>
           <div class="notes">

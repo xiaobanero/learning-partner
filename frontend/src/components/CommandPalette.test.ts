@@ -17,14 +17,15 @@ const key = (name: string, extra: Record<string, boolean> = {}) => ({
 
 test('members only see ready pages their role can open', () => {
   const member = pageCommands('member').map(item => item.title)
-  expect(member).toEqual(['知识搜索', '知识问答', '知识库', '我的笔记', '回收站'])
+  expect(member).toEqual(['知识搜索', '知识问答', '深度讲解', '知识库', '我的笔记', '回收站'])
   const admin = pageCommands('admin').map(item => item.title)
   expect(admin).toContain('系统设置')
   expect(admin).toContain('成员管理')
   expect(admin).toContain('首启向导')
+  expect(admin).toContain('深度讲解')
   expect(admin).not.toContain('账号登录')
-  expect(admin).not.toContain('深度讲解')
   expect(admin).not.toContain('对照阅读')
+  expect(member).not.toContain('技能管理')
   expect(matchPages(pageCommands('admin'), '问答').map(item => item.title)).toEqual(['知识问答'])
 })
 

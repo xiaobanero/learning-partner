@@ -183,4 +183,30 @@ class Access:
                 {"id": item["id"], "title": item["title"], "kb_id": item["kb_id"]}
                 for item in filter_member_records(rows, member_id, kb_id, "qa")
             ]
+        if record_type is None or record_type == "explanations":
+            sql = """SELECT explanation.id, document.title, explanation.kb_id,
+                            explanation.markdown, explanation.owner_id
+                     FROM explanation
+                     JOIN document ON document.id = explanation.document_id
+                     WHERE explanation.owner_id=? AND explanation.status='done'"""
+            args = [member_id]
+            if kb_id:
+                sql += " AND explanation.kb_id=?"
+                args.append(kb_id)
+            sql += " ORDER BY explanation.created_at, explanation.rowid"
+            fetched = await self.db.conn.execute_fetchall(sql, tuple(args))
+            rows = [
+                {
+                    "type": "explanations", "owner_id": item[4], "kb_id": item[2],
+                    "id": item[0], "title": item[1], "content": item[3] or "",
+                }
+                for item in fetched
+            ]
+            payload["explanations"] = [
+                {
+                    "id": item["id"], "title": item["title"], "kb_id": item["kb_id"],
+                    "content": item["content"],
+                }
+                for item in filter_member_records(rows, member_id, kb_id, "explanations")
+            ]
         return payload
