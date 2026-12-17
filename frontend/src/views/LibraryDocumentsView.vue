@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Link, Upload } from 'lucide-vue-next'
 import {
   formatSize, importUrl, listDocuments, retryDocument, retryDocuments,
@@ -16,6 +16,8 @@ import {
   flattenFolders, folderName, readScope, scopeLabel, writeScope, type FolderNode,
 } from '../components/libraryScope'
 
+type Action = '' | 'link' | 'create' | 'moveDocs' | 'tags' | 'filter' | 'folder'
+
 const props = defineProps<{ libraryId: string; canEdit?: boolean }>()
 const rows = ref<StudyDocument[]>([])
 const folders = ref<FolderNode[]>([])
@@ -29,23 +31,44 @@ const title = ref('')
 const notice = ref('')
 const error = ref('')
 const organizeError = ref('')
+const dialogError = ref('')
 const url = ref('')
 const busy = ref(false)
 const selected = ref<string[]>([])
-const batchFolder = ref('')
-const batchTags = ref('')
+const active = ref<Action>('')
+const newFolderName = ref('')
+const newFolderParent = ref('')
+const moveTarget = ref('')
+const tagDraft = ref('')
+const draftStatus = ref('')
+const draftKind = ref('')
+const draftTitle = ref('')
+const draftTags = ref<string[]>([])
+const folderNameDraft = ref('')
+const folderParent = ref('')
 const treeOpen = ref(true)
 const narrow = ref(false)
 const file = ref<HTMLInputElement>()
+const panel = ref<HTMLDialogElement>()
 let timer = 0
 let requestId = 0
 const flatFolders = computed(() => flattenFolders(folders.value))
+const currentFolder = computed(() => flatFolders.value.find(item => item.id === selectedFolder.value))
 const scopeText = computed(() => {
   const name = selectedFolder.value === 'uncategorized'
     ? '未分类'
     : folderName(folders.value, selectedFolder.value)
   return scopeLabel(name, selectedTags.value)
 })
+const dialogLabel = computed(() => ({
+  link: '导入链接',
+  create: '新建文件夹',
+  moveDocs: '移动文档',
+  tags: '打标签',
+  filter: '筛选',
+  folder: '整理文件夹',
+  '': '操作',
+}[active.value]))
 
 function browserStorage() {
   return typeof localStorage === 'undefined' ? null : localStorage
@@ -74,10 +97,13 @@ function measure() {
 }
 
 async function refreshTree() {
-  const tree = await listFolders(props.libraryId)
+  const [tree, tags] = await Promise.all([
+    listFolders(props.libraryId),
+    listTags(props.libraryId),
+  ])
   folders.value = tree.folders
   uncategorizedCount.value = tree.uncategorized_count
-  suggestions.value = await listTags(props.libraryId)
+  suggestions.value = tags
 }
 
 async function load() {
@@ -103,13 +129,52 @@ async function removeFolder(id: string) {
 
 async function runOrganize(action: () => Promise<unknown>) {
   organizeError.value = ''
+  dialogError.value = ''
   try {
     await action()
     await refreshTree()
     await load()
+    closeDialog()
   } catch (failure) {
-    organizeError.value = (failure as Error).message
+    const message = (failure as Error).message
+    if (panel.value?.open) dialogError.value = message
+    else organizeError.value = message
   }
+}
+
+function closeDialog() {
+  if (panel.value?.open) panel.value.close()
+  active.value = ''
+  dialogError.value = ''
+}
+
+function addTag(tag: string) {
+  const current = tagDraft.value.split(/\s+/).filter(Boolean)
+  if (!current.includes(tag)) tagDraft.value = [...current, tag].join(' ')
+}
+
+async function openDialog(action: Action) {
+  dialogError.value = ''
+  if (action === 'link') url.value = ''
+  if (action === 'create') {
+    newFolderName.value = ''
+    newFolderParent.value = currentFolder.value?.id || ''
+  }
+  if (action === 'moveDocs') moveTarget.value = ''
+  if (action === 'tags') tagDraft.value = ''
+  if (action === 'filter') {
+    draftStatus.value = status.value
+    draftKind.value = kind.value
+    draftTitle.value = title.value
+    draftTags.value = [...selectedTags.value]
+  }
+  if (action === 'folder' && currentFolder.value) {
+    folderNameDraft.value = currentFolder.value.name
+    folderParent.value = currentFolder.value.parent_id || ''
+  }
+  active.value = action
+  await nextTick()
+  panel.value?.showModal()
 }
 
 async function sendFiles(list: FileList | null) {
@@ -136,11 +201,77 @@ async function submitUrl() {
     notice.value = result.message === 'ok' ? '已开始导入链接' : result.message
     url.value = ''
     await load()
+    closeDialog()
   } catch (failure) {
-    error.value = (failure as Error).message
+    dialogError.value = (failure as Error).message
   } finally {
     busy.value = false
   }
+}
+
+function createNamedFolder() {
+  const name = newFolderName.value.trim()
+  if (!name) {
+    dialogError.value = '请填写文件夹名称'
+    return
+  }
+  void runOrganize(() => createFolder({
+    kb_id: props.libraryId,
+    name,
+    parent_id: newFolderParent.value || null,
+  }))
+}
+
+function moveSelectedDocuments() {
+  if (!selected.value.length) {
+    dialogError.value = '请先在列表中勾选文档'
+    return
+  }
+  void runOrganize(() => organizeDocuments({
+    document_ids: selected.value,
+    folder_id: moveTarget.value || 'uncategorized',
+  }))
+}
+
+function tagSelectedDocuments() {
+  if (!selected.value.length) {
+    dialogError.value = '请先在列表中勾选文档'
+    return
+  }
+  const tags = tagDraft.value.split(/\s+/).map(item => item.trim()).filter(Boolean)
+  if (!tags.length) {
+    dialogError.value = '请填写标签'
+    return
+  }
+  void runOrganize(() => organizeDocuments({ document_ids: selected.value, tags }))
+}
+
+function applyFilter() {
+  status.value = draftStatus.value
+  kind.value = draftKind.value
+  title.value = draftTitle.value
+  selectedTags.value = [...draftTags.value]
+  closeDialog()
+}
+
+function renameCurrent() {
+  if (!currentFolder.value) return
+  const name = folderNameDraft.value.trim()
+  if (!name) {
+    dialogError.value = '请填写文件夹名称'
+    return
+  }
+  void runOrganize(() => renameFolder(currentFolder.value!.id, name))
+}
+
+function moveCurrent() {
+  if (!currentFolder.value) return
+  void runOrganize(() => moveFolder(currentFolder.value!.id, folderParent.value || null))
+}
+
+function deleteCurrent() {
+  if (!currentFolder.value) return
+  void runOrganize(() => removeFolder(currentFolder.value!.id))
 }
 
 async function retry(item: StudyDocument) {
@@ -186,6 +317,7 @@ onBeforeUnmount(() => {
 })
 watch(() => props.libraryId, () => {
   applyScope()
+  closeDialog()
   void refreshTree().catch(failure => { organizeError.value = (failure as Error).message })
   void load()
 })
@@ -212,113 +344,181 @@ watch([status, kind, title], () => {
           :can-edit="Boolean(canEdit)"
           :uncategorized-count="uncategorizedCount"
           @select="selectedFolder = $event"
-          @create="(name, parentId) => runOrganize(() => createFolder({ kb_id: libraryId, name, parent_id: parentId }))"
-          @rename="(id, name) => runOrganize(() => renameFolder(id, name))"
           @move="(id, parentId) => runOrganize(() => moveFolder(id, parentId))"
-          @remove="id => runOrganize(() => removeFolder(id))"
         />
-        <TagFilter v-model:selected="selectedTags" :suggestions="suggestions" />
       </div>
     </div>
     <div class="doc-main">
-    <div class="doc-toolbar">
-      <h2>文档</h2>
-      <button type="button" class="doc-primary" :disabled="busy" @click="file?.click()">
-        <Upload />上传文件
-      </button>
+      <div class="doc-toolbar">
+        <div>
+          <h2>文档</h2>
+          <p class="picked">已选 {{ selected.length }} 份</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="doc-primary" :disabled="busy" @click="file?.click()">
+            <Upload />上传文件
+          </button>
+          <button type="button" @click="openDialog('link')"><Link />导入链接</button>
+          <button v-if="canEdit" type="button" @click="openDialog('create')">新建文件夹</button>
+          <button type="button" @click="openDialog('moveDocs')">移动文档</button>
+          <button type="button" @click="openDialog('tags')">打标签</button>
+          <button v-if="canEdit && currentFolder" type="button" @click="openDialog('folder')">整理文件夹</button>
+          <button type="button" @click="openDialog('filter')">筛选</button>
+          <button type="button" @click="retryBatch">重试</button>
+        </div>
+      </div>
       <input ref="file" type="file" multiple aria-label="选择文件" @change="sendFiles(($event.target as HTMLInputElement).files)" />
+      <p v-if="notice" role="status">{{ notice }}</p>
+      <p v-if="error" role="alert">{{ error }}</p>
+      <div class="doc-scroll">
+        <table>
+          <thead>
+            <tr><th></th><th>名称</th><th>类型</th><th>大小</th><th>状态</th><th>更新时间</th></tr>
+          </thead>
+          <tbody>
+            <template v-for="item in rows" :key="item.id">
+              <tr>
+                <td><input type="checkbox" :checked="selected.includes(item.id)" :aria-label="'选择 ' + item.title" @change="toggle(item.id)" /></td>
+                <td class="doc-name"><RouterLink :to="'/documents/' + item.id + '/preview'">{{ item.title }}</RouterLink></td>
+                <td>{{ item.doc_type.toUpperCase() }}</td>
+                <td>{{ formatSize(item.size_bytes) }}</td>
+                <td>
+                  <IngestionProgress :id="item.id" :status="item.status" @done="load" />
+                  <span v-if="item.warning">{{ item.warning }}</span>
+                </td>
+                <td><time :datetime="item.updated_at || item.created_at">{{ localTime(item.updated_at || item.created_at).slice(0, 16) }}</time></td>
+              </tr>
+              <tr v-if="item.error">
+                <td></td>
+                <td colspan="5" class="failure">失败原因：{{ item.error }}
+                  <button type="button" @click="retry(item)">重试</button>
+                </td>
+              </tr>
+            </template>
+            <tr v-if="!rows.length"><td colspan="6">还没有文档</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
-    <form class="url-import" @submit.prevent="submitUrl">
-      <label>链接入库
-        <input v-model="url" type="url" placeholder="https://example.com/article" />
-      </label>
-      <button class="doc-primary" :disabled="busy || !url.trim()"><Link />链接入库</button>
-    </form>
-    <div class="doc-filters">
-      <label>状态
-        <select v-model="status">
-          <option v-for="[value, label] in STATUS_OPTIONS" :key="value" :value="value">{{ label }}</option>
-        </select>
-      </label>
-      <label>类型
-        <select v-model="kind">
-          <option v-for="[value, label] in TYPE_OPTIONS" :key="value" :value="value">{{ label }}</option>
-        </select>
-      </label>
-      <label>搜索标题
-        <input v-model="title" type="search" placeholder="按标题搜索" />
-      </label>
-      <button type="button" @click="retryBatch">批量重试</button>
-      <label>批量移动到
-        <select v-model="batchFolder">
-          <option value="">未分类</option>
-          <option v-for="item in flatFolders" :key="item.id" :value="item.id">{{ item.name }}</option>
-        </select>
-      </label>
-      <button type="button" @click="runOrganize(() => organizeDocuments({
-        document_ids: selected, folder_id: batchFolder || 'uncategorized',
-      }))">批量移动</button>
-      <label>批量标签
-        <input v-model="batchTags" placeholder="用空格分隔" />
-      </label>
-      <button type="button" @click="runOrganize(() => organizeDocuments({
-        document_ids: selected,
-        tags: batchTags.split(/\s+/).map(item => item.trim()).filter(Boolean),
-      }))">批量打标签</button>
-    </div>
-    <p v-if="notice" role="status">{{ notice }}</p>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <div class="doc-scroll">
-      <table>
-        <thead>
-          <tr><th></th><th>名称</th><th>类型</th><th>大小</th><th>状态</th><th>更新时间</th></tr>
-        </thead>
-        <tbody>
-          <template v-for="item in rows" :key="item.id">
-            <tr>
-              <td><input type="checkbox" :checked="selected.includes(item.id)" :aria-label="'选择 ' + item.title" @change="toggle(item.id)" /></td>
-              <td class="doc-name"><RouterLink :to="'/documents/' + item.id + '/preview'">{{ item.title }}</RouterLink></td>
-              <td>{{ item.doc_type.toUpperCase() }}</td>
-              <td>{{ formatSize(item.size_bytes) }}</td>
-              <td>
-                <IngestionProgress :id="item.id" :status="item.status" @done="load" />
-                <span v-if="item.warning">{{ item.warning }}</span>
-              </td>
-              <td><time :datetime="item.updated_at || item.created_at">{{ localTime(item.updated_at || item.created_at).slice(0, 16) }}</time></td>
-            </tr>
-            <tr v-if="item.error">
-              <td></td>
-              <td colspan="5" class="failure">失败原因：{{ item.error }}
-                <button type="button" @click="retry(item)">重试</button>
-              </td>
-            </tr>
+
+    <dialog ref="panel" class="action-dialog" :aria-label="dialogLabel" @close="active = ''">
+      <form @submit.prevent>
+        <h2>{{ dialogLabel }}</h2>
+        <p v-if="dialogError" role="alert">{{ dialogError }}</p>
+        <template v-if="active === 'link'">
+          <label>网页地址
+            <input v-model="url" type="url" placeholder="https://example.com/article" />
+          </label>
+          <footer>
+            <button type="button" @click="closeDialog">取消</button>
+            <button type="button" class="doc-primary" :disabled="busy || !url.trim()" @click="submitUrl">开始导入</button>
+          </footer>
+        </template>
+        <template v-else-if="active === 'create'">
+          <label>文件夹名称
+            <input v-model="newFolderName" maxlength="40" />
+          </label>
+          <label>放在
+            <select v-model="newFolderParent">
+              <option value="">最上层</option>
+              <option v-for="item in flatFolders" :key="item.id" :value="item.id">{{ item.name }}</option>
+            </select>
+          </label>
+          <footer>
+            <button type="button" @click="closeDialog">取消</button>
+            <button type="button" class="doc-primary" @click="createNamedFolder">创建</button>
+          </footer>
+        </template>
+        <template v-else-if="active === 'moveDocs'">
+          <p v-if="!selected.length">请先在列表中勾选要移动的文档。</p>
+          <label v-else>移动到
+            <select v-model="moveTarget">
+              <option value="">未分类</option>
+              <option v-for="item in flatFolders" :key="item.id" :value="item.id">{{ item.name }}</option>
+            </select>
+          </label>
+          <footer>
+            <button type="button" @click="closeDialog">取消</button>
+            <button type="button" class="doc-primary" :disabled="!selected.length" @click="moveSelectedDocuments">确认移动</button>
+          </footer>
+        </template>
+        <template v-else-if="active === 'tags'">
+          <p v-if="!selected.length">请先在列表中勾选要打标签的文档。</p>
+          <template v-else>
+            <label>标签
+              <input v-model="tagDraft" placeholder="多个标签用空格分隔" />
+            </label>
+            <div v-if="suggestions.length" class="chips">
+              <button v-for="tag in suggestions" :key="tag" type="button" @click="addTag(tag)">{{ tag }}</button>
+            </div>
           </template>
-          <tr v-if="!rows.length"><td colspan="6">还没有文档</td></tr>
-        </tbody>
-      </table>
-    </div>
-    </div>
+          <footer>
+            <button type="button" @click="closeDialog">取消</button>
+            <button type="button" class="doc-primary" :disabled="!selected.length" @click="tagSelectedDocuments">确认打标签</button>
+          </footer>
+        </template>
+        <template v-else-if="active === 'filter'">
+          <label>状态
+            <select v-model="draftStatus">
+              <option v-for="[value, label] in STATUS_OPTIONS" :key="value" :value="value">{{ label }}</option>
+            </select>
+          </label>
+          <label>类型
+            <select v-model="draftKind">
+              <option v-for="[value, label] in TYPE_OPTIONS" :key="value" :value="value">{{ label }}</option>
+            </select>
+          </label>
+          <label>搜索标题
+            <input v-model="draftTitle" type="search" placeholder="按标题搜索" />
+          </label>
+          <TagFilter v-model:selected="draftTags" :suggestions="suggestions" />
+          <footer>
+            <button type="button" @click="closeDialog">取消</button>
+            <button type="button" class="doc-primary" @click="applyFilter">应用筛选</button>
+          </footer>
+        </template>
+        <template v-else-if="active === 'folder' && currentFolder">
+          <label>新名称
+            <input v-model="folderNameDraft" maxlength="40" />
+          </label>
+          <button type="button" @click="renameCurrent">保存名称</button>
+          <label>移动到
+            <select v-model="folderParent">
+              <option value="">最上层</option>
+              <option v-for="item in flatFolders" :key="item.id" :value="item.id">{{ item.name }}</option>
+            </select>
+          </label>
+          <button type="button" @click="moveCurrent">移动到这里</button>
+          <fieldset>
+            <legend>删除文件夹</legend>
+            <label><input type="radio" name="folder-delete" value="keep" checked />保留子项，移到上一级</label>
+            <label><input type="radio" name="folder-delete" value="trash" disabled />连同子项移入回收站（待开发 · 阶段 13）</label>
+            <button type="button" @click="deleteCurrent">确认删除</button>
+          </fieldset>
+          <footer>
+            <button type="button" @click="closeDialog">关闭</button>
+          </footer>
+        </template>
+      </form>
+    </dialog>
   </section>
 </template>
 
 <style scoped>
 .library-docs { text-align: left; width: 100%; display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 16px; align-items: start; }
-.folder-pane, .doc-main, .tree-body { min-width: 0; }
+.folder-pane, .doc-main, .tree-body, .actions { min-width: 0; }
 .tree-body { display: grid; gap: 10px; }
-.scope { margin: 0; color: var(--subtle); overflow-wrap: anywhere; }
+.scope, .picked { margin: 0; color: var(--subtle); overflow-wrap: anywhere; }
+.picked { font-size: 13px; margin-top: 4px; }
 .tree-toggle { display: none; }
 .library-docs.narrow { grid-template-columns: 1fr; }
 .library-docs.narrow .tree-toggle { display: inline-flex; }
-.doc-toolbar, .doc-filters, .url-import, .doc-primary, .failure { display: flex; align-items: center; gap: 10px; }
-.doc-toolbar { justify-content: space-between; }
+.doc-toolbar, .actions, .failure { display: flex; align-items: center; gap: 10px; }
+.doc-toolbar { justify-content: space-between; align-items: flex-start; gap: 16px; }
 .doc-toolbar h2 { font-size: 19px; }
-.doc-filters, .url-import { flex-wrap: wrap; margin-top: 14px; }
-.doc-filters label, .url-import label { display: grid; gap: 6px; font-size: 13px; color: var(--subtle); }
-.doc-filters input, .doc-filters select, .url-import input {
-  height: 36px; border: 1px solid #cbd6e6; border-radius: 8px; padding: 0 10px; font: inherit; color: #162745; background: white;
-}
-.url-import input { min-width: min(360px, 100%); }
-.doc-primary { background: var(--action); color: white; border-radius: 8px; padding: 8px 12px; }
+.actions { flex-wrap: wrap; justify-content: flex-end; }
+.actions button, .action-dialog button { border: 1px solid var(--line); background: white; }
+.doc-primary, .doc-primary:hover { background: var(--action); color: white; border-color: transparent; border-radius: 8px; padding: 8px 12px; }
 .doc-primary:disabled { opacity: .6; }
 input[type=file] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .doc-scroll { overflow-x: auto; max-width: 100%; margin-top: 16px; }
@@ -328,7 +528,24 @@ th { color: var(--subtle); font-weight: 600; }
 .doc-name { overflow-wrap: anywhere; min-width: 12em; }
 .doc-name a { color: var(--action); font-weight: 600; }
 .failure { color: #a43117; }
+.action-dialog {
+  width: min(460px, calc(100% - 32px)); padding: 26px; border: none; border-radius: 16px;
+  color: inherit; box-shadow: 0 24px 80px #0e234f30;
+}
+.action-dialog::backdrop { background: #13274e50; }
+.action-dialog h2 { font-size: 18px; margin-bottom: 8px; }
+.action-dialog form { display: grid; gap: 12px; }
+.action-dialog label { display: grid; gap: 6px; font-size: 13px; color: var(--subtle); }
+.action-dialog input, .action-dialog select {
+  height: 36px; border: 1px solid #cbd6e6; border-radius: 8px; padding: 0 10px; font: inherit; color: #162745; background: white;
+}
+.action-dialog fieldset { border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 8px; padding: 8px; }
+.action-dialog footer, .chips { display: flex; justify-content: flex-end; gap: 8px; }
+.chips { flex-wrap: wrap; justify-content: flex-start; }
+.chips button { border-radius: 999px; }
 @media (max-width: 768px) {
   table { min-width: 920px; }
+  .doc-toolbar { flex-direction: column; }
+  .actions { justify-content: flex-start; }
 }
 </style>
