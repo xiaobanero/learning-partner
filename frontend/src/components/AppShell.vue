@@ -1,34 +1,167 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { BookOpen, Menu, Monitor, Moon, PanelLeftClose,
   PanelLeftOpen, Search, X } from 'lucide-vue-next'
 import { groups } from '../router/features'
-import { isHealthy } from '../api/client'
+import { api, isHealthy } from '../api/client'
+import { searchPalette } from '../api/palette'
 import { onboardingStatus } from '../api/onboarding'
 import { useAuth } from '../stores/auth'
 import { modelStatus, requestSettings } from '../api/settings'
+import CommandPalette from './CommandPalette.vue'
 import FeatureIcon from './FeatureIcon.vue'
 import LibrarySwitcher from './LibrarySwitcher.vue'
+import {
+  buildRows, confirmOpen, createFocusMemory, createPaletteSearch, matchPages, pageCommands,
+  paletteKey, searchHref, shellEscape, shortcutOpens, stepGroup, stepSelection,
+  type PaletteDocument, type PaletteRow, type PaletteSnippet,
+} from './commandPalette'
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuth()
 const modeLabel = computed(() => auth.mode === 'public' ? '公网模式' : '本机模式')
 const collapsed = ref(false)
 const menuOpen = ref(false)
 const menuButton = ref<HTMLButtonElement>()
 const closeButton = ref<HTMLButtonElement>()
+const railButton = ref<HTMLButtonElement>()
 const content = ref<HTMLElement>()
 const offline = ref(false)
 const waiting = ref(false)
+const paletteOpen = ref(false)
+const paletteQuery = ref('')
+const paletteLoading = ref(false)
+const paletteActive = ref(0)
+const paletteDocuments = ref<PaletteDocument[]>([])
+const paletteSnippets = ref<PaletteSnippet[]>([])
+const documentError = ref('')
+const snippetError = ref('')
+const actionError = ref('')
+const focusMemory = createFocusMemory()
 const narrow = window.matchMedia('(max-width: 959px)')
+const visiblePages = computed(() => matchPages(pageCommands(auth.user?.role), paletteQuery.value))
+const paletteRows = computed(() => buildRows(
+  visiblePages.value, paletteDocuments.value, paletteSnippets.value,
+))
+const paletteSearch = createPaletteSearch(async (query, signal) => {
+  try {
+    const data = await searchPalette(query, signal)
+    return {
+      documents: data.documents,
+      snippets: data.snippets,
+      documentError: data.document_error || '',
+      snippetError: data.snippet_error || '',
+    }
+  } catch (error) {
+    if (signal.aborted) throw error
+    const message = error instanceof Error ? error.message : '搜索失败'
+    return { documents: [], snippets: [], documentError: message, snippetError: message }
+  }
+})
 function resetMenu() { menuOpen.value = false }
+function toggleRail() {
+  collapsed.value = !collapsed.value
+  void nextTick(() => railButton.value?.focus())
+}
 async function toggleMenu(open: boolean) {
   menuOpen.value = open
   await nextTick()
   ;(open ? closeButton : menuButton).value?.focus()
 }
+function openPalette() {
+  const current = document.activeElement
+  focusMemory.capture(current instanceof HTMLElement ? current : null)
+  paletteOpen.value = true
+  paletteQuery.value = ''
+  paletteDocuments.value = []
+  paletteSnippets.value = []
+  documentError.value = ''
+  snippetError.value = ''
+  actionError.value = ''
+  paletteLoading.value = false
+  paletteActive.value = 0
+}
+function closePalette() {
+  paletteOpen.value = false
+  paletteSearch.close()
+  void nextTick(() => focusMemory.restore())
+}
+function onPaletteInput(value: string) {
+  paletteQuery.value = value
+  actionError.value = ''
+  paletteActive.value = 0
+  paletteDocuments.value = []
+  paletteSnippets.value = []
+  documentError.value = ''
+  snippetError.value = ''
+  if (!value.trim()) {
+    paletteSearch.close()
+    paletteLoading.value = false
+    return
+  }
+  paletteLoading.value = true
+  paletteSearch.schedule(value.trim(), result => {
+    if (!paletteOpen.value) return
+    paletteDocuments.value = result.documents
+    paletteSnippets.value = result.snippets
+    documentError.value = result.documentError
+    snippetError.value = result.snippetError
+    paletteLoading.value = false
+  })
+}
+async function activate(row?: PaletteRow) {
+  if (!row || !paletteOpen.value) return
+  const allowed = row.group !== '页面' || pageCommands(auth.user?.role).some(item => item.path === row.href)
+  const outcome = await confirmOpen(
+    row, allowed, id => api('/api/v1/documents/' + encodeURIComponent(id)),
+  )
+  if (!paletteOpen.value) return
+  if (outcome.error) {
+    actionError.value = outcome.error
+    return
+  }
+  closePalette()
+  await router.push(outcome.href || row.href)
+}
+function openInSearch() {
+  const href = searchHref(paletteQuery.value.trim())
+  closePalette()
+  void router.push(href)
+}
+function onWindowKey(event: KeyboardEvent) {
+  if (!paletteOpen.value) {
+    if (!shortcutOpens(event, route.path)) return
+    event.preventDefault()
+    openPalette()
+    return
+  }
+  const action = paletteKey(event)
+  if (action === 'ignore') return
+  event.preventDefault()
+  event.stopPropagation()
+  if (action === 'close') {
+    closePalette()
+    return
+  }
+  if (action === 'down') {
+    paletteActive.value = stepSelection(paletteActive.value, 1, paletteRows.value.length)
+  } else if (action === 'up') {
+    paletteActive.value = stepSelection(paletteActive.value, -1, paletteRows.value.length)
+  } else if (action === 'tab') {
+    paletteActive.value = stepGroup(paletteRows.value, paletteActive.value)
+  } else if (action === 'enter') {
+    void activate(paletteRows.value[paletteActive.value])
+  }
+}
+function onShellEscape(event: KeyboardEvent) {
+  if (shellEscape(paletteOpen.value, menuOpen.value) !== 'menu') return
+  event.stopPropagation()
+  void toggleMenu(false)
+}
 onMounted(async () => {
+  window.addEventListener('keydown', onWindowKey, true)
   narrow.addEventListener('change', resetMenu)
   offline.value = !(await isHealthy())
   if (!auth.ready) await auth.load().catch(() => undefined)
@@ -39,30 +172,36 @@ onMounted(async () => {
     waiting.value = Boolean((await onboardingStatus().catch(() => null))?.waiting)
   }
 })
-onUnmounted(() => narrow.removeEventListener('change', resetMenu))
+onUnmounted(() => {
+  window.removeEventListener('keydown', onWindowKey, true)
+  narrow.removeEventListener('change', resetMenu)
+})
 watch(() => route.path, async (_, old) => {
   resetMenu()
-  if (old) {
-    await nextTick()
-    content.value?.focus()
-  }
+  if (!old) return
+  await nextTick()
+  const current = document.activeElement
+  if (current instanceof HTMLElement && current.closest('header')) return
+  content.value?.focus()
 })
 </script>
 
 <template>
-  <div class="shell" :class="{ compact: collapsed, opened: menuOpen }"
-       @keydown.esc="menuOpen && toggleMenu(false)">
+  <div class="shell" :class="{ compact: collapsed, opened: menuOpen }" @keydown.esc="onShellEscape">
     <header :inert="menuOpen">
       <button ref="menuButton" class="small-only" aria-label="打开导航" @click="toggleMenu(true)"><Menu /></button>
       <RouterLink class="brand" to="/">
         <span class="mark"><BookOpen /></span>学习搭子
       </RouterLink>
-      <button class="desk" :aria-label="collapsed ? '展开侧栏' : '收起侧栏'"
-              :aria-expanded="!collapsed" @click="collapsed = !collapsed">
+      <button ref="railButton" class="desk" type="button"
+              :aria-label="collapsed ? '展开侧栏' : '收起侧栏'"
+              :aria-expanded="!collapsed" @click="toggleRail">
         <PanelLeftOpen v-if="collapsed" /><PanelLeftClose v-else />
       </button>
       <LibrarySwitcher />
-      <button class="command" disabled title="待开发 · 阶段 11"><Search />搜索或跳转<kbd>Ctrl K</kbd></button>
+      <button class="command" type="button" title="搜索或跳转" @click="openPalette">
+        <Search />搜索或跳转<kbd>Ctrl K</kbd>
+      </button>
       <RouterLink class="status" to="/settings" :class="{ ready:modelStatus.ready }"
                   :title="modelStatus.title">模型</RouterLink>
       <span class="status" title="待开发 · 阶段 25">微信</span>
@@ -88,5 +227,11 @@ watch(() => route.path, async (_, old) => {
       <p v-if="waiting">等待管理员完成设置</p>
       <slot />
     </main>
+    <CommandPalette v-if="paletteOpen" :query="paletteQuery" :loading="paletteLoading"
+                    :active="paletteActive" :pages="visiblePages" :documents="paletteDocuments"
+                    :snippets="paletteSnippets" :document-error="documentError"
+                    :snippet-error="snippetError" :action-error="actionError"
+                    @input="onPaletteInput" @activate="activate" @search="openInSearch"
+                    @close="closePalette" />
   </div>
 </template>

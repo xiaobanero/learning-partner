@@ -26,6 +26,12 @@ export interface SearchResult {
   embedding_mode: 'stub' | 'real'
 }
 
+export function incomingQuery(value: unknown) {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value) && typeof value[0] === 'string') return value[0]
+  return ''
+}
+
 export async function searchDocuments(body: {
   q: string
   kb_ids?: string[]

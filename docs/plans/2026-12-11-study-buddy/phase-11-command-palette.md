@@ -1,6 +1,6 @@
 # 阶段 11 · 全局命令面板
 
-**Status:** Not Started
+**Status:** In Progress
 
 **手动验收** · 待确认
 
@@ -18,22 +18,22 @@
 
 **Files:** `backend/app/services/palette.py`、`backend/app/api/v1/panel.py`、`backend/tests/test_palette.py`
 
-- [ ] 实现 GET `/panel/search`，标题包含匹配最多 6 条、知识片段复用纯向量检索取 5 条。页面结果由前端使用可见路由生成。校验输入长度、访问库和片段权限，服务异常时保留仍可用的结果组。
-- [ ] 测试同库私有资料与越权资源不出现、结果限量、停止 Embedding 时页面跳转仍可用，以及全过程零 LLM 调用。
+- [x] 实现 GET `/panel/search`，标题包含匹配最多 6 条、知识片段复用纯向量检索取 5 条。页面结果由前端使用可见路由生成。校验输入长度、访问库和片段权限，服务异常时保留仍可用的结果组。
+- [x] 测试同库私有资料与越权资源不出现、结果限量、停止 Embedding 时页面跳转仍可用，以及全过程零 LLM 调用。
 
 ### 11.2 实现面板、快捷键和跳转
 
 **Files:** `frontend/src/components/CommandPalette.vue`、`frontend/src/components/CommandPalette.test.ts`、`frontend/src/components/AppShell.vue`、`frontend/e2e/phase-11.spec.ts`
 
-- [ ] 顶栏、Ctrl+K/Cmd+K 打开面板。300ms 防抖，终止过时请求，按页面/文档/片段分组。↑↓ 选中、Enter 执行、Tab 切组、Esc 关闭和焦点恢复。
-- [ ] 按结果类型跳页面、原文并定位或独立搜索带查询。显示加载、无结果及组级失败，导航权限和可搜索内容以当前用户为准。
-- [ ] 只显示已开放且当前角色允许的页面，过滤无权命令。输入法组词时不提交，选择后重新校验目标权限。与编辑器快捷键、邀请页和向导的访问限制一并回归。
+- [x] 顶栏、Ctrl+K/Cmd+K 打开面板。300ms 防抖，终止过时请求，按页面/文档/片段分组。↑↓ 选中、Enter 执行、Tab 切组、Esc 关闭和焦点恢复。
+- [x] 按结果类型跳页面、原文并定位或独立搜索带查询。显示加载、无结果及组级失败，导航权限和可搜索内容以当前用户为准。
+- [x] 只显示已开放且当前角色允许的页面，过滤无权命令。输入法组词时不提交，选择后重新校验目标权限。与编辑器快捷键、邀请页和向导的访问限制一并回归。
 
 ## 自动验证
 
-- [ ] `python -m pytest backend/tests/test_palette.py`。预期授权、限量和 Embedding 失败降级通过。
-- [ ] `npm --prefix frontend run test -- src/components/CommandPalette.test.ts`。预期防抖、键盘与焦点用例通过。
-- [ ] `npm --prefix frontend run e2e -- e2e/phase-11.spec.ts`。预期跨页打开和结果定位通过。
+- [x] `python -m pytest backend/tests/test_palette.py`。预期授权、限量和 Embedding 失败降级通过。
+- [x] `npm --prefix frontend run test -- src/components/CommandPalette.test.ts`。预期防抖、键盘与焦点用例通过。
+- [x] `npm --prefix frontend run e2e -- e2e/phase-11.spec.ts`。预期跨页打开和结果定位通过。
 
 本阶段结束时，再执行[索引中的公共回归命令](study-buddy.md#公共验证命令)。
 
@@ -55,8 +55,13 @@
 
 ## Phase Completion Checklist
 
-- [ ] 11.1、11.2 逐项留存失败与通过证据或约定的替代检查。定向测试和[公共回归](study-buddy.md#公共验证命令)通过。
+- [x] 11.1、11.2 逐项留存失败与通过证据或约定的替代检查。定向测试和[公共回归](study-buddy.md#公共验证命令)通过。
 - [ ] 复现本页操作与异常路径，核对回退方式，记录实际环境、版本、证据和[联动项](study-buddy.md#跨阶段联动验收)。
 - [ ] 用户手动确认通过后，按[签收规则](study-buddy.md#执行和手动确认)同步本页和索引。
 
-**验收记录** · 尚未验收。执行时按[记录格式](study-buddy.md#验收环境与记录)追加，保留失败和复测历史。
+## 验收记录
+
+| 日期与验收人 | 应用版本与环境 | 角色、样本和步骤编号 | 预期与实测 | 证据位置 | 结论与复测 |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-17 17:50 +08，开发复核 | Windows 10；项目虚拟环境 Python 3.12；Node 20；Playwright 使用本地替身模型。基线 `a355d85`。正式库仍为 schema 7，本阶段无迁移 | 11.1、11.2 自动测试 | 后端 153 项通过（含面板 10 项），Ruff 通过，前端单测 37 项通过。全套 Playwright 28 项通过，阶段 01「收起侧栏」回车后焦点不在「展开侧栏」 | 本机命令输出 | 返工。打开首页时路由跳到首启向导，主内容抢走了顶栏按钮的焦点 |
+| 2026-12-17 17:57 +08，开发复核 | 同上。顶栏已有焦点时不再把焦点移入主内容，收起或展开侧栏后焦点留在该按钮 | 焦点修复后的定向测试与公共回归 | 前端单测 37 项通过（命令面板 11 项）。阶段 01 与阶段 11 共 8 项通过，全套 Playwright 29 项通过。面板检索不调用对话模型 | 本机命令输出 | 自动检查通过。成员键盘走查、私人标题、迟到响应、1440/768、打开期间撤销授权和 M1 冒烟留待手动验收 |

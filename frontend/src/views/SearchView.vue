@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import SearchHitCard from '../components/SearchHit.vue'
 import { qaEntry } from '../stores/qa'
 import { requestLibraries, type Library } from '../api/libraries'
-import { searchDocuments, type SearchHit, type SearchWarning } from '../api/search'
+import { incomingQuery, searchDocuments, type SearchHit, type SearchWarning } from '../api/search'
 
+const route = useRoute()
 const router = useRouter()
 const libraries = ref<Library[]>([])
 const libraryId = ref('')
 const docType = ref('')
 const start = ref('')
 const end = ref('')
-const query = ref('')
+const query = ref(incomingQuery(route.query.q))
 const hits = ref<SearchHit[]>([])
 const warnings = ref<SearchWarning[]>([])
 const error = ref('')
