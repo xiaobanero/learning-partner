@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { listFolders } from '../api/organization'
 import KnowledgePoints from '../components/KnowledgePoints.vue'
 import PointSplit from '../components/PointSplit.vue'
 import { pointNote } from '../components/knowledgePoints'
+import { folderName, readScope, scopeLabel, scopeQuery } from '../components/libraryScope'
 import { requestLibraries, type Library } from '../api/libraries'
 import { createNote, listNotes, type Note } from '../api/notes'
 import type { QaSource } from '../api/qa'
@@ -21,6 +23,29 @@ const pointsPanel = ref('conversation')
 const pointsCollapsed = ref(false)
 const savedPoints = ref<Record<string, string>>({})
 const savingPoint = ref('')
+const scopeText = ref('已选范围：全部')
+
+function askScope() {
+  if (!qa.libraryId || typeof localStorage === 'undefined') return undefined
+  return scopeQuery(readScope(localStorage, qa.libraryId))
+}
+
+async function showScope() {
+  if (!qa.libraryId || typeof localStorage === 'undefined') {
+    scopeText.value = '已选范围：全部'
+    return
+  }
+  const scope = readScope(localStorage, qa.libraryId)
+  let name = scope.folderId === 'uncategorized' ? '未分类' : ''
+  if (scope.folderId && scope.folderId !== 'uncategorized') {
+    try {
+      name = folderName((await listFolders(qa.libraryId)).folders, scope.folderId)
+    } catch {
+      name = ''
+    }
+  }
+  scopeText.value = scopeLabel(name, scope.tags)
+}
 
 function queryText(name: string) {
   const value = route.query[name]
@@ -44,6 +69,7 @@ async function load(restore: boolean) {
     const chosen = requested || qa.libraryId || libraries.value[0]?.id || ''
     await qa.openLibrary(chosen, restore && !qa.messages.length)
     if (!qa.streaming) await loadNotes()
+    await showScope()
   } catch (failure) {
     loadError.value = (failure as Error).message
   }
@@ -70,12 +96,13 @@ async function chooseLibrary(id: string) {
   await router.replace({ path: '/qa', query: { kb_id: id, q: qa.question } })
   await qa.openLibrary(id, false)
   await loadNotes()
+  await showScope()
 }
 
 function onKey(event: KeyboardEvent) {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault()
-    void qa.send()
+    void qa.send(askScope())
   } else if (event.key === 'Escape') {
     event.preventDefault()
     void qa.stop()
@@ -102,6 +129,7 @@ async function excerpt(mode: 'new' | 'append' | 'document', message: QaMessage) 
           <option v-for="item in libraries" :key="item.id" :value="item.id">{{ item.name }}</option>
         </select>
       </label>
+      <p class="scope">{{ scopeText }}</p>
       <h2>会话</h2>
       <ul>
         <li v-for="item in qa.sessions" :key="item.id">
@@ -140,7 +168,7 @@ async function excerpt(mode: 'new' | 'append' | 'document', message: QaMessage) 
           <option v-for="item in notes" :key="item.id" :value="item.id">{{ item.title }}</option>
         </select>
       </label>
-      <form @submit.prevent="qa.send()">
+      <form @submit.prevent="qa.send(askScope())">
         <label>输入问题
           <textarea v-model="qa.question" rows="4" @keydown="onKey" />
         </label>

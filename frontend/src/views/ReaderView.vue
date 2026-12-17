@@ -247,6 +247,8 @@ watch(panel, value => {
         <div>
           <h1>{{ doc.title }}</h1>
           <p>v{{ doc.version }} · {{ STATUS_LABEL[doc.status] || doc.status }}</p>
+          <p>文件夹 {{ doc.folder?.name || '未分类' }}</p>
+          <p>标签 {{ doc.tags?.length ? doc.tags.join('、') : '无' }}</p>
         </div>
         <div class="reader-actions">
           <a v-if="doc.download_url" :href="doc.download_url">下载原件</a>

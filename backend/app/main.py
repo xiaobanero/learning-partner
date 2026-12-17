@@ -9,7 +9,20 @@ from starlette.exceptions import HTTPException
 
 from .api.csrf import CsrfGuard
 from .api.deps import resolve
-from .api.v1 import auth, docs, kb, members, notes, panel, qa, sample, search, settings
+from .api.v1 import (
+    auth,
+    docs,
+    folders,
+    kb,
+    members,
+    notes,
+    panel,
+    qa,
+    sample,
+    search,
+    settings,
+    tags,
+)
 from .core.clock import Clock
 from .core.config import APP_DIR, access_mode, data_directory, public_base_url
 from .core.errors import error, http_error
@@ -23,6 +36,7 @@ from .services.documents import DocumentError, Documents
 from .services.libraries import Libraries, LibraryError
 from .services.notes import NoteError, Notes
 from .services.onboarding import Onboarding
+from .services.organization import Organization, OrganizationError
 from .services.qa import QA
 from .services.settings import ConfirmationRequired, Settings
 
@@ -53,6 +67,7 @@ def create_app(static: Path | None = None) -> FastAPI:
                 app.state.libraries = Libraries(data, app.state.settings)
                 app.state.onboarding = Onboarding(data, app.state.settings)
                 app.state.documents = Documents(data, app.state.settings, app.state.access)
+                app.state.organization = Organization(app.state.documents, app.state.libraries)
                 app.state.notes = Notes(app.state.documents, app.state.access)
                 app.state.qa = QA(app.state)
                 await app.state.documents.recover()
@@ -74,6 +89,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.add_exception_handler(AccessDenied, access_denied)
     app.add_exception_handler(LibraryError, kb.library_error)
     app.add_exception_handler(DocumentError, document_error)
+    app.add_exception_handler(OrganizationError, organization_error)
     app.add_exception_handler(NoteError, note_error)
     app.add_exception_handler(SearchError, search_error)
     app.add_exception_handler(ConfirmationRequired, settings.confirmation)
@@ -82,6 +98,8 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.include_router(settings.router)
     app.include_router(kb.router)
     app.include_router(docs.router)
+    app.include_router(folders.router)
+    app.include_router(tags.router)
     app.include_router(notes.router)
     app.include_router(search.router)
     app.include_router(panel.router)
@@ -124,6 +142,11 @@ async def access_denied(request: Request, exc: AccessDenied):
 
 async def document_error(request: Request, exc: DocumentError):
     return error(exc.status, 1001 if exc.status == 422 else 1000, exc.message)
+
+
+async def organization_error(request: Request, exc: OrganizationError):
+    code = {409: 2009, 422: 1001, 404: 2004}.get(exc.status, 1000)
+    return error(exc.status, code, exc.message)
 
 
 async def note_error(request: Request, exc: NoteError):

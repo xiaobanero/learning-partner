@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { listFolders } from '../api/organization'
 import SearchHitCard from '../components/SearchHit.vue'
+import { folderName, readScope, scopeLabel, scopeQuery } from '../components/libraryScope'
 import { qaEntry } from '../stores/qa'
 import { requestLibraries, type Library } from '../api/libraries'
 import { incomingQuery, searchDocuments, type SearchHit, type SearchWarning } from '../api/search'
@@ -20,6 +22,7 @@ const error = ref('')
 const searched = ref(false)
 const elapsed = ref(0)
 const busy = ref(false)
+const scopeText = ref('已选范围：全部可读库')
 
 const types = [
   ['', '全部类型'],
@@ -33,13 +36,32 @@ const types = [
   ['pptx', 'PPTX'],
 ]
 
+async function showScope() {
+  if (!libraryId.value || typeof localStorage === 'undefined') {
+    scopeText.value = '已选范围：全部可读库'
+    return
+  }
+  const scope = readScope(localStorage, libraryId.value)
+  let name = scope.folderId === 'uncategorized' ? '未分类' : ''
+  if (scope.folderId && scope.folderId !== 'uncategorized') {
+    try {
+      name = folderName((await listFolders(libraryId.value)).folders, scope.folderId)
+    } catch {
+      name = ''
+    }
+  }
+  scopeText.value = scopeLabel(name, scope.tags)
+}
+
 onMounted(async () => {
   try {
     libraries.value = await requestLibraries()
+    await showScope()
   } catch (failure) {
     error.value = (failure as Error).message
   }
 })
+watch(libraryId, () => { void showScope() })
 
 async function run() {
   if (busy.value) return
@@ -62,6 +84,9 @@ async function run() {
       date_range?: { start?: string; end?: string }
     } = { q: text }
     if (libraryId.value) body.kb_ids = [libraryId.value]
+    if (libraryId.value && typeof localStorage !== 'undefined') {
+      Object.assign(body, scopeQuery(readScope(localStorage, libraryId.value)))
+    }
     if (docType.value) body.doc_type = docType.value
     if (start.value || end.value) {
       body.date_range = {}
@@ -92,6 +117,7 @@ function ask() {
   <div class="page search-page">
     <div class="heading">
       <h1>搜索</h1>
+      <p class="scope">{{ scopeText }}</p>
       <label>检索范围
         <select v-model="libraryId">
           <option value="">全部可读库</option>
@@ -141,7 +167,7 @@ input, select {
 button[type=submit] {
   height: 40px; padding: 0 18px; background: var(--action); color: white; border-radius: 8px;
 }
-.summary { color: var(--subtle); margin: 0 0 2px; }
+.summary, .scope { color: var(--subtle); margin: 0 0 2px; overflow-wrap: anywhere; }
 .ask { margin-top: 16px; color: var(--subtle); }
 @media (max-width: 720px) {
   .heading, .controls { display: grid; }

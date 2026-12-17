@@ -16,6 +16,7 @@ from app.rag.web_loader import WebError, fetch_url, load_public_page, resolve_ho
 from app.services.access import AccessDenied, AccessStopped
 from app.services.auth import AuthError
 from app.services.libraries import LibraryError, model_info
+from app.services.organization import scope_allows, tag_sets
 
 DUPLICATE = "已存在相同内容，未重复入库"
 TERMINAL = {"indexed", "indexed_partial", "failed"}
@@ -426,7 +427,9 @@ class Documents:
         )
         return present(document)
 
-    async def list_documents(self, actor, kb_id, status=None, doc_type=None, title=None):
+    async def list_documents(
+        self, actor, kb_id, status=None, doc_type=None, title=None, *, folder_ids=None, tags=None,
+    ):
         if not kb_id:
             raise DocumentError(422, "请指定知识库")
         await self._library(actor, kb_id)
@@ -443,7 +446,12 @@ class Documents:
             sql += " AND title LIKE ?"
             args.append(f"%{title.replace('%', '')}%")
         sql += " ORDER BY created_at, rowid"
-        return [present(row) for row in await self._rows(sql, args)]
+        rows = await self._rows(sql, args)
+        if folder_ids is not None or tags:
+            stored = await tag_sets(self.db.conn, [row["id"] for row in rows])
+            scope = {"folders": folder_ids, "tags": list(tags or [])}
+            rows = [row for row in rows if scope_allows(row, scope, stored)]
+        return [present(row) for row in rows]
 
     async def get_document(self, actor, doc_id):
         return present(await self._visible(actor, doc_id))

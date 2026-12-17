@@ -13,6 +13,7 @@ from nano_vectordb import NanoVectorDB
 from app.rag.embedding import DimensionError, embed_texts
 from app.rag.ingest import generation_dir
 from app.services.access import AccessDenied
+from app.services.organization import scope_allows, scope_for, tag_sets
 
 RECALL = 20
 FLOOR = 0.15
@@ -131,7 +132,30 @@ def _parse(data):
         not isinstance(kb_ids, list) or any(type(item) is not str or not item for item in kb_ids)
     ):
         raise SearchError(422, "请检查知识库范围")
-    return query, top_k, doc_type.strip() if isinstance(doc_type, str) else None, start, end, kb_ids
+    folder_id = None
+    if "folder_id" in data:
+        folder_id = data.get("folder_id")
+        if type(folder_id) is not str or not folder_id.strip():
+            raise SearchError(422, "请选择目录")
+        folder_id = folder_id.strip()
+    tags = None
+    if data.get("tags") is not None:
+        raw_tags = data.get("tags")
+        if not isinstance(raw_tags, list) or any(type(item) is not str for item in raw_tags):
+            raise SearchError(422, "请填写标签")
+        tags = []
+        for item in raw_tags:
+            text = item.strip()
+            if not text:
+                raise SearchError(422, "请填写标签")
+            if len(text) > 20:
+                raise SearchError(422, "标签最多 20 字")
+            if text not in tags:
+                tags.append(text)
+    return (
+        query, top_k, doc_type.strip() if isinstance(doc_type, str) else None, start, end, kb_ids,
+        folder_id, tags,
+    )
 
 
 async def _rows(db, sql, args=()):
@@ -179,7 +203,7 @@ async def _partitions(state, actor, libraries, model):
     return selected, warnings
 
 
-async def _candidates(state, generation, doc_type, start, end):
+async def _candidates(state, generation, doc_type, start, end, scope=None):
     args = [generation["kb_id"], generation["generation"]]
     if generation["scope_key"] == "shared":
         scope_sql = "document.visibility='shared'"
@@ -188,7 +212,7 @@ async def _candidates(state, generation, doc_type, start, end):
         args.append(generation["scope_key"].split(":", 1)[1])
     sql = f"""SELECT chunk.id AS chunk_id, chunk.text, chunk.page_no, chunk.lightrag_chunk_id,
                      document.id AS document_id, document.title, document.source_type,
-                     document.updated_at, document.kb_id
+                     document.updated_at, document.kb_id, document.folder_id, document.meta_json
               FROM chunk
               JOIN document ON document.id=chunk.document_id
               WHERE chunk.kb_id=? AND chunk.generation=?
@@ -197,9 +221,19 @@ async def _candidates(state, generation, doc_type, start, end):
     if doc_type:
         sql += " AND document.doc_type=?"
         args.append(doc_type)
+    stored = {}
+    if scope and scope.get("tags"):
+        identifiers = [
+            row["document_id"] for row in await _rows(
+                state.db,
+                "SELECT id AS document_id FROM document WHERE kb_id=?",
+                (generation["kb_id"],),
+            )
+        ]
+        stored = await tag_sets(state.db.conn, identifiers)
     found = {}
     for row in await _rows(state.db, sql, tuple(args)):
-        if within_dates(row["updated_at"], start, end):
+        if within_dates(row["updated_at"], start, end) and scope_allows(row, scope, stored):
             found[row["lightrag_chunk_id"]] = row
     return found
 
@@ -222,9 +256,9 @@ def _query_file(path: Path, dimension: int, vector, allowed):
     return kept
 
 
-async def _recall(state, partitions, vector, query, doc_type, start, end):
+async def _recall(state, partitions, vector, query, doc_type, start, end, scope=None):
     async def one(generation):
-        allowed = await _candidates(state, generation, doc_type, start, end)
+        allowed = await _candidates(state, generation, doc_type, start, end, scope)
         path = generation_dir(state.documents, generation) / "vdb_chunks.json"
         found = await asyncio.to_thread(_query_file, path, generation["dimension"], vector, allowed)
         hits = []
@@ -250,8 +284,9 @@ async def _recall(state, partitions, vector, query, doc_type, start, end):
 
 
 async def run_search(state, actor, data):
-    query, top_k, doc_type, start, end, kb_ids = _parse(data)
+    query, top_k, doc_type, start, end, kb_ids, folder_id, tags = _parse(data)
     libraries = await _libraries(state, actor, kb_ids)
+    scope = await scope_for(state, actor, folder_id, tags, [item["id"] for item in libraries])
     model = state.settings.active.embedding
     partitions, warnings = await _partitions(state, actor, libraries, model)
     started = time.perf_counter()
@@ -263,7 +298,7 @@ async def run_search(state, actor, data):
         raise SearchError(503, "向量服务暂不可用") from exc
     embedding_ms = (time.perf_counter() - started) * 1000
     recalled = time.perf_counter()
-    hits = await _recall(state, partitions, vectors[0], query, doc_type, start, end)
+    hits = await _recall(state, partitions, vectors[0], query, doc_type, start, end, scope)
     hits.sort(key=lambda item: (-item["score"], item["chunk_id"]))
     return {
         "hits": hits[:top_k],

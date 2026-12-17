@@ -52,10 +52,14 @@ async def retry_many(request: Request, kb_id: str):
 
 
 @router.get("/documents")
-async def listing(request: Request, kb_id: str = "", status: str = "", type: str = "", title: str = ""):
+async def listing(
+    request: Request, kb_id: str = "", status: str = "", type: str = "", title: str = "",
+    folder: str = "",
+):
     actor = await require_user(request)
-    return ok(await request.app.state.documents.list_documents(
-        actor, kb_id, status or None, type or None, title or None
+    tags = request.query_params.getlist("tags")
+    return ok(await request.app.state.organization.matching_documents(
+        actor, kb_id, status or None, type or None, title or None, folder or None, tags or None,
     ))
 
 

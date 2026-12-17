@@ -4,7 +4,7 @@
 
 **计划修订** · 1.2（2026-12-15）
 
-**Status:** Blocked
+**Status:** In Progress
 
 **需求基线** · [已审阅的项目需求文档 v1.1](../../../学习搭子-项目需求文档.md)
 
@@ -20,7 +20,7 @@
 
 | 开始前先看 | 操作 |
 | --- | --- |
-| 当前进度 | 阶段 01–11 已获用户手动签收。阶段 12 阻塞：未提交的问答要点改动与 `qa.py`、`QaView.vue`、`ReaderView.vue` 重叠。解除条件是用户决定这些改动先单独提交、由阶段 12 在保留的前提下继续，或先移出工作区。阶段 13–26 未启动。阶段 07 真实万级性能待补证，公网入口尚未部署。 |
+| 当前进度 | 阶段 01–11 已获用户手动签收。阶段 12 进行中。阶段 13–26 未启动。阶段 07 真实万级性能待补证，公网入口尚未部署。 |
 | 每阶段如何验收 | 打开对应文件的「手动验收」，核对角色、样本、入口和失败时应看到的结果，再按[签收规则](#执行和手动确认)记录决定。 |
 | 跨阶段功能 | 用[联动表](#跨阶段联动验收)区分本阶段已交付部分和后续要补验的动作。后续阶段未接通前不得签收整项。 |
 | 最终交付 | [阶段 26](phase-26-release-acceptance.md) 对照 PRD §11 重演全部场景，核验 [Success Criteria](#success-criteria)。 |
@@ -144,10 +144,10 @@
 **File:** [phase-12-organization.md](phase-12-organization.md)
 **Goal:** 交付多层文件夹和标签管理以及跨入口统一的范围筛选。
 **Tasks:** 2
-**Status:** Blocked
+**Status:** In Progress
 **需求对应** · F-24
 **手动验收** · 待确认
-**阻塞** · 2026-12-17 18:08。未提交的问答要点改动占用 `backend/app/rag/qa.py`、`frontend/src/views/QaView.vue`、`frontend/src/views/ReaderView.vue`。不覆盖、不回滚、不夹进阶段提交。用户选定处理方式后恢复 `In Progress`。
+**技术验收** · 2026-12-17 后端 161 项、前端单测 41 项、Playwright 30 项通过。手工验收待确认。[记录](phase-12-organization.md#验收记录)
 
 ### Phase 13: 文档版本与回收站
 **File:** [phase-13-document-lifecycle.md](phase-13-document-lifecycle.md)

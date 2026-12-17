@@ -158,7 +158,7 @@ async function submit(confirmed=false) {
           <RouterLink v-if="!detail" :to="'/libraries/'+item.id">进入<ArrowRight /></RouterLink>
         </footer>
       </article>
-      <LibraryDocumentsView v-if="detail" :library-id="detail" />
+      <LibraryDocumentsView v-if="detail" :library-id="detail" :can-edit="!member" />
     </div>
 
     <dialog ref="modal" class="kb-dialog" :aria-label="mode+'知识库'"

@@ -94,7 +94,7 @@ async def generate(state, question, context, mode):
                     yield {'text': text}
 
 
-async def evidence(state, actor, kb_id, question, history, document_id=None):
+async def evidence(state, actor, kb_id, question, history, document_id=None, scope=None):
     libraries = await _libraries(state,actor,[kb_id])
     snapshot = state.settings.get_model_snapshot(kb_id)
     messages = [{'role':'system','content':'将问题改写为 JSON 字符串数组，恰好三个查询，包含一个主查询和两个变体。不要回答。'}]
@@ -112,7 +112,7 @@ async def evidence(state, actor, kb_id, question, history, document_id=None):
     candidates, ranks, raw_scores = {},[],{}
     vectors = await embed_texts(snapshot,queries,state.settings.transport)
     for _,generation in partitions:
-        allowed = await _candidates(state,generation,None,None,None)
+        allowed = await _candidates(state, generation, None, None, None, scope)
         if document_id:
             allowed = {k:v for k,v in allowed.items() if v['document_id']==document_id}
         candidates.update(allowed)

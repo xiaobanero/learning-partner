@@ -42,6 +42,8 @@ export interface ReaderDocument {
   download_url: string | null
   can_reingest: boolean
   location_notice: string | null
+  folder: { id: string; name: string } | null
+  tags: string[]
 }
 
 export const STATUS_LABEL: Record<string, string> = {
@@ -76,11 +78,15 @@ async function read<T>(response: Response): Promise<{ message: string; data: T }
   return body
 }
 
-export async function listDocuments(kbId: string, filters: { status?: string; type?: string; title?: string }) {
+export async function listDocuments(kbId: string, filters: {
+  status?: string; type?: string; title?: string; folder?: string; tags?: string[]
+}) {
   const query = new URLSearchParams({ kb_id: kbId })
   if (filters.status) query.set('status', filters.status)
   if (filters.type) query.set('type', filters.type)
   if (filters.title) query.set('title', filters.title)
+  if (filters.folder) query.set('folder', filters.folder)
+  for (const tag of filters.tags || []) query.append('tags', tag)
   return (await read<StudyDocument[]>(await fetch('/api/v1/documents?' + query, { cache: 'no-store' }))).data
 }
 

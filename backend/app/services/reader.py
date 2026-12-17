@@ -1,3 +1,5 @@
+from app.services.organization import meta_tags, tag_sets
+
 NOTICE = "未找到指定位置，已显示可读正文"
 
 
@@ -36,6 +38,15 @@ class Reader:
         if document["source_path"]:
             download = f"/api/v1/documents/{document['id']}/original"
         shared = document["visibility"] == "shared" and actor.role != "admin"
+        folder = None
+        if document.get("folder_id"):
+            found = await self.documents._rows(
+                "SELECT id, name FROM folder WHERE id=?", (document["folder_id"],)
+            )
+            if found:
+                folder = {"id": found[0]["id"], "name": found[0]["name"]}
+        stored = await tag_sets(self.documents.db.conn, [document["id"]])
+        tags = sorted(stored.get(document["id"], set()) | set(meta_tags(document.get("meta_json"))))
         return {
             "id": document["id"],
             "title": document["title"],
@@ -47,6 +58,8 @@ class Reader:
             "download_url": download,
             "can_reingest": not shared,
             "location_notice": notice,
+            "folder": folder,
+            "tags": tags,
         }
 
 

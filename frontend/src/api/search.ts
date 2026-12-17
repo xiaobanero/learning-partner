@@ -38,6 +38,8 @@ export async function searchDocuments(body: {
   top_k?: number
   doc_type?: string
   date_range?: { start?: string; end?: string }
+  folder_id?: string
+  tags?: string[]
 }) {
   return api<SearchResult>('/api/v1/search', 'POST', body)
 }

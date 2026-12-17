@@ -81,7 +81,7 @@ export const useQa = defineStore('qa', () => {
     return created.id
   }
 
-  async function send() {
+  async function send(scope?: { folder_id?: string; tags?: string[] }) {
     const text = question.value.trim()
     if (!text || streaming.value || !libraryId.value) return
     error.value = ''
@@ -92,7 +92,7 @@ export const useQa = defineStore('qa', () => {
     const index = messages.value.length - 1
     streaming.value = true
     try {
-      await streamMessage(sid, text, (event, data) => apply(event, data, index))
+      await streamMessage(sid, text, (event, data) => apply(event, data, index), undefined, scope)
       question.value = ''
       await refreshList()
     } catch (failure) {

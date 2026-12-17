@@ -70,9 +70,15 @@ export async function createSession(kbId: string) {
   return ok<QaSession>(response)
 }
 
-export function questionBody(question: string, documentId?: string) {
-  const body: { question: string; document_id?: string } = { question }
+export function questionBody(
+  question: string,
+  documentId?: string,
+  scope?: { folder_id?: string; tags?: string[] },
+) {
+  const body: { question: string; document_id?: string; folder_id?: string; tags?: string[] } = { question }
   if (documentId) body.document_id = documentId
+  if (scope?.folder_id) body.folder_id = scope.folder_id
+  if (scope?.tags?.length) body.tags = [...scope.tags]
   return body
 }
 
@@ -102,12 +108,12 @@ async function readSse(response: Response, onEvent: (event: string, data: Record
 
 export async function streamMessage(
   sessionId: string, question: string, onEvent: (event: string, data: Record<string, unknown>) => void,
-  documentId?: string,
+  documentId?: string, scope?: { folder_id?: string; tags?: string[] },
 ) {
   const response = await fetch(`/api/v1/qa/sessions/${sessionId}/messages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
-    body: JSON.stringify(questionBody(question, documentId)),
+    body: JSON.stringify(questionBody(question, documentId, scope)),
   })
   await readSse(response, onEvent)
 }

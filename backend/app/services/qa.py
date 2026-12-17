@@ -15,6 +15,7 @@ from app.rag.prompts.answer import COMMON_NOTICE, prefix
 from app.rag.rerank import calibrated_score, fit_mapping, normalize_score
 from app.services.access import AccessDenied
 from app.services.notes import NoteError
+from app.services.organization import scope_body, scope_for
 
 
 class QA:
@@ -128,6 +129,8 @@ class QA:
             doc = await self.state.documents._visible(actor, document_id)
             if doc['kb_id'] != session['kb_id']:
                 raise AccessDenied()
+        folder_id, tags = scope_body(body)
+        scope = await scope_for(self.state, actor, folder_id, tags, [session['kb_id']])
         if not self.state.settings.active.llm.api_key:
             raise NoteError(409, '请先配置语言模型')
         if self.running[session['kb_id']] >= 4:
@@ -141,9 +144,9 @@ class QA:
         except BaseException:
             self.running[session['kb_id']] -= 1
             raise
-        return self.stream(actor, session, mid, question, document_id)
+        return self.stream(actor, session, mid, question, document_id, scope)
 
-    async def stream(self, actor, session, mid, question, document_id):
+    async def stream(self, actor, session, mid, question, document_id, scope=None):
         started = time.perf_counter()
         answer, mode, sources, usage, status = '', 'common', [], {}, 'error'
         def event(kind, data):
@@ -157,7 +160,9 @@ class QA:
                 raise asyncio.CancelledError()
         try:
             history = (await self.detail(actor, session['id']))['messages'][-4:-1]
-            mode,sources,context,reason = await pipeline.evidence(self.state,actor,session['kb_id'],question,history,document_id)
+            mode,sources,context,reason = await pipeline.evidence(
+                self.state, actor, session['kb_id'], question, history, document_id, scope
+            )
             await check()
             yield event('meta',{'id':mid,'mode':mode,'kb_hit':mode=='kb','sources':[],'reason':reason})
             answer = prefix(mode,question)
