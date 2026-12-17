@@ -1,8 +1,12 @@
 # 阶段 13 · 文档版本与回收站
 
-**Status:** Not Started
+**Status:** Blocked
 
 **手动验收** · 待确认
+
+**阻塞原因** · 2026-12-17 20:03。工作区有未提交的知识库弹窗改动，与本阶段 Files 重叠：`frontend/src/views/LibraryDocumentsView.vue`。同一次界面改动还包含 `frontend/src/components/FolderTree.vue`、`frontend/src/components/FolderTree.test.ts`、`frontend/src/views/LibraryDocumentsView.test.ts`、`frontend/e2e/phase-12.spec.ts`。这些文件不能被覆盖、回滚，也不能夹进阶段 13 的提交。
+
+**解除条件** · 用户选择其一后才能开工：先把弹窗改动单独提交；明确要求阶段 13 在保留这些改动的前提下继续，且阶段提交不包含它们；或先把这些改动移出工作区。
 
 **需求依据** · §6.17–§6.18、§8.3、D24、D27、D29。
 
