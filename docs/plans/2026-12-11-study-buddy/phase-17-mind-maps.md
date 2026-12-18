@@ -1,6 +1,6 @@
 # 阶段 17 · 思维导图
 
-**Status:** Not Started
+**Status:** In Progress
 
 **手动验收** · 待确认
 
