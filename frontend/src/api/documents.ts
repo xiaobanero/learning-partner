@@ -54,6 +54,7 @@ export const STATUS_LABEL: Record<string, string> = {
   indexed: '已索引',
   indexed_partial: '部分就绪',
   failed: '失败',
+  stale: '内容已改，待重新入库',
 }
 
 const TYPES = [

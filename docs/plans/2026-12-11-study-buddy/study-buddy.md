@@ -197,6 +197,7 @@
 **Status:** In Progress
 **需求对应** · F-09
 **手动验收** · 待确认
+**技术验收** · 2026-12-18 后端 251 项、前端单测 58 项、Playwright 43 项通过。手动验收待确认。[记录](phase-17-mind-maps.md#验收记录)
 
 ### Phase 18: 出题、作答与判分
 **File:** [phase-18-quiz.md](phase-18-quiz.md)

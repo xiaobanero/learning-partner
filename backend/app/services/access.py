@@ -1,5 +1,7 @@
+import json
 from uuid import uuid4
 
+from app.agents.mindmap import render_outline
 from app.db.repositories import kb
 from app.services.auth import AuthError
 from app.services.libraries import LibraryError
@@ -208,5 +210,31 @@ class Access:
                     "content": item["content"],
                 }
                 for item in filter_member_records(rows, member_id, kb_id, "explanations")
+            ]
+        if record_type is None or record_type == "mindmaps":
+            sql = """SELECT id, title, kb_id, tree_json, owner_id FROM mindmap
+                     WHERE owner_id=?"""
+            args = [member_id]
+            if kb_id:
+                sql += " AND kb_id=?"
+                args.append(kb_id)
+            sql += " ORDER BY created_at, rowid"
+            fetched = await self.db.conn.execute_fetchall(sql, tuple(args))
+            rows = []
+            for item in fetched:
+                try:
+                    content = render_outline(json.loads(item[3]))
+                except (TypeError, ValueError):
+                    content = ""
+                rows.append({
+                    "type": "mindmaps", "owner_id": item[4], "kb_id": item[2],
+                    "id": item[0], "title": item[1], "content": content,
+                })
+            payload["mindmaps"] = [
+                {
+                    "id": item["id"], "title": item["title"], "kb_id": item["kb_id"],
+                    "content": item["content"],
+                }
+                for item in filter_member_records(rows, member_id, kb_id, "mindmaps")
             ]
         return payload

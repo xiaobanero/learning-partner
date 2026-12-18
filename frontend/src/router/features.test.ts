@@ -47,6 +47,12 @@ test('skills route is delivered in this phase', () => {
   expect(skills?.title).toBe('技能管理')
 })
 
+test('mindmap route is delivered in this phase', () => {
+  const mindmap = features.find(item => item.path === '/mindmap')
+  expect(mindmap?.ready).toBe(true)
+  expect(mindmap?.title).toBe('思维导图')
+})
+
 test('each planned route maps to one feature and delivery phase', () => {
   const entries = Object.entries(plan)
   expect(features.length).toBeGreaterThanOrEqual(entries.length)

@@ -66,10 +66,12 @@ class Notes:
     def _ingest_status(self, document):
         if not document or document["deleted_at"]:
             return "未入库"
-        if document["status"] in {"indexed", "indexed_partial"}:
-            return "已完成"
         if document["status"] == "failed":
             return "失败"
+        if document.get("stale"):
+            return "待重新入库"
+        if document["status"] in {"indexed", "indexed_partial"}:
+            return "已完成"
         return "排队中"
 
     async def _present(self, actor, note):

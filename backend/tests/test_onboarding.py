@@ -90,13 +90,13 @@ def test_question_table_and_fresh_status(local_data, static):
         assert finished.status_code == 200, finished.text
         assert client.get("/api/v1/onboarding").json()["data"]["onboarded"] is True
     with closing(sqlite3.connect(local_data / "app.db")) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (13,)
+        assert db.execute("PRAGMA user_version").fetchone() == (14,)
         columns = {row[1] for row in db.execute("PRAGMA table_info(question)")}
         names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert columns == QUESTION_COLUMNS
     assert names.isdisjoint(LATER_TABLES)
     logs = (local_data / "logs" / "app.log").read_text(encoding="utf8")
-    assert any(json.loads(line).get("schema") == 13 for line in logs.splitlines())
+    assert any(json.loads(line).get("schema") == 14 for line in logs.splitlines())
 
 
 def test_existing_library_upgrade_is_already_onboarded(local_data):
@@ -129,7 +129,7 @@ def test_existing_library_upgrade_is_already_onboarded(local_data):
             await database.close()
 
     version, rows, libraries = asyncio.run(migrated())
-    assert version == 13
+    assert version == 14
     assert libraries == [("user-lib",)]
     assert rows and json.loads(rows[0][0]) is True
 

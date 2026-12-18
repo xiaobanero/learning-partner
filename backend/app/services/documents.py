@@ -52,7 +52,8 @@ def present(row):
         "visibility": row["visibility"],
         "source_type": row["source_type"],
         "doc_type": row["doc_type"],
-        "status": row["status"],
+        "status": "stale" if row.get("stale") else row["status"],
+        "stale": bool(row.get("stale")),
         "error": row["error"],
         "warning": row["warning"],
         "size_bytes": row["size_bytes"],
@@ -273,8 +274,8 @@ class Documents:
                         ),
                     )
                 await conn.execute(
-                    """UPDATE document SET status=?, warning=?, error=NULL, page_count=?, updated_at=?
-                       WHERE id=?""",
+                    """UPDATE document SET status=?, warning=?, error=NULL, stale=0, page_count=?,
+                       updated_at=? WHERE id=?""",
                     (item["status"], item["warning"], item["page_count"], stamp, item["id"]),
                 )
             from app.services.document_versions import promote_ready
@@ -399,7 +400,7 @@ class Documents:
         async def job(conn):
             await conn.execute(
                 """UPDATE document SET title=?, source_path=?, mime='text/markdown', size_bytes=?,
-                   content_hash=?, status='pending', error=NULL, doc_type='md', updated_at=?
+                   content_hash=?, status='pending', stale=0, error=NULL, doc_type='md', updated_at=?
                    WHERE id=?""",
                 (title, str(path), size, digest, stamp, document["id"]),
             )
@@ -443,7 +444,9 @@ class Documents:
         sql = """SELECT * FROM document WHERE kb_id=? AND deleted_at IS NULL AND is_current=1
                  AND (visibility='shared' OR owner_id=?)"""
         args = [kb_id, actor.id]
-        if status:
+        if status == "stale":
+            sql += " AND stale=1"
+        elif status:
             sql += " AND status=?"
             args.append(status)
         if doc_type:
@@ -628,7 +631,7 @@ class Documents:
 
         async def job(conn):
             await conn.execute(
-                """UPDATE document SET status='pending', error=NULL, updated_at=? WHERE id=?""",
+                """UPDATE document SET status='pending', stale=0, error=NULL, updated_at=? WHERE id=?""",
                 (stamp, document["id"]),
             )
             await conn.execute(
