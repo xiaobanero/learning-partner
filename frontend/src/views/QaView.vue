@@ -9,6 +9,7 @@ import { folderName, readScope, scopeLabel, scopeQuery } from '../components/lib
 import { requestLibraries, type Library } from '../api/libraries'
 import { createNote, listNotes, type Note } from '../api/notes'
 import type { QaSource } from '../api/qa'
+import { quizCitationHref } from '../api/quiz'
 import { useQa } from '../stores/qa'
 import type { QaMessage } from '../api/qa'
 
@@ -118,6 +119,16 @@ async function copy(text: string) {
   await navigator.clipboard.writeText(text).catch(() => undefined)
 }
 
+function quizSource(message: QaMessage) {
+  return (message.sources || []).find(source => source.document_id) || null
+}
+
+function goQuiz(message: QaMessage) {
+  const source = quizSource(message)
+  if (!source) return
+  void router.push(quizCitationHref(source, qa.libraryId, message.question))
+}
+
 async function excerpt(mode: 'new' | 'append' | 'document', message: QaMessage) {
   const note = notes.value.find(item => item.id === noteId.value)
   await qa.excerpt(message, mode, note?.id, note?.draft_version)
@@ -161,6 +172,7 @@ async function excerpt(mode: 'new' | 'append' | 'document', message: QaMessage) 
             <button type="button" @click="excerpt('new', message)">存为新笔记</button>
             <button type="button" :disabled="!noteId" @click="excerpt('append', message)">追加到笔记</button>
             <button type="button" @click="excerpt('document', message)">入库为个人文档</button>
+            <button v-if="quizSource(message)" type="button" @click="goQuiz(message)">用引用出题</button>
           </div>
         </div>
       </article>

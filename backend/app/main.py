@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException
 
 from .agents.explain import ExplainError
 from .agents.mindmap import MindmapError
+from .agents.quiz import QuizError
 from .api.csrf import CsrfGuard
 from .api.deps import resolve
 from .api.v1 import (
@@ -24,6 +25,7 @@ from .api.v1 import (
     notes,
     panel,
     qa,
+    quiz,
     recycle,
     sample,
     search,
@@ -43,7 +45,9 @@ from .services.access import Access, AccessDenied
 from .services.auth import Auth, AuthError
 from .services.document_versions import DocumentVersions
 from .services.documents import DocumentError, Documents
+from .services.exams import Exams
 from .services.explain import Explain
+from .services.grading import Grading
 from .services.graph import Graph
 from .services.graph_edits import GraphEditError, GraphEdits
 from .services.libraries import Libraries, LibraryError
@@ -93,6 +97,8 @@ def create_app(static: Path | None = None) -> FastAPI:
                 app.state.qa = QA(app.state)
                 app.state.skills = Skills(data, db)
                 await app.state.skills.startup()
+                app.state.exams = Exams(app.state)
+                app.state.grading = Grading(app.state)
                 app.state.explain = Explain(app.state)
                 app.state.mindmaps = Mindmaps(app.state)
                 app.state.graph = Graph(app.state)
@@ -126,6 +132,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.add_exception_handler(SkillError, skill_error)
     app.add_exception_handler(ExplainError, explain_error)
     app.add_exception_handler(MindmapError, mindmap_error)
+    app.add_exception_handler(QuizError, quiz_error)
     app.add_exception_handler(ConfirmationRequired, settings.confirmation)
     app.include_router(auth.router)
     app.include_router(members.router)
@@ -145,6 +152,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.include_router(skills.router)
     app.include_router(explain.router)
     app.include_router(mindmap.router)
+    app.include_router(quiz.router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):
@@ -215,4 +223,9 @@ async def explain_error(request: Request, exc: ExplainError):
 
 async def mindmap_error(request: Request, exc: MindmapError):
     code = {403: 1004, 404: 2004, 409: 2009, 422: 1001}.get(exc.status, 1000)
+    return error(exc.status, code, exc.message)
+
+
+async def quiz_error(request: Request, exc: QuizError):
+    code = {403: 1004, 404: 2004, 409: 2009, 410: 2010, 422: 1001, 503: 5002}.get(exc.status, 1000)
     return error(exc.status, code, exc.message)

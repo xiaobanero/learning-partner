@@ -115,7 +115,7 @@ def test_schema_nine_migrates_without_losing_folders_tags_or_documents(local_dat
             await database.close()
 
     version, folder, tag, document = asyncio.run(migrated())
-    assert version == 14
+    assert version == 15
     assert folder == [("第一章", None)]
     assert tag == [("重点",)]
     assert document == [("旧笔记.txt", "folder-old", "doc-old")]

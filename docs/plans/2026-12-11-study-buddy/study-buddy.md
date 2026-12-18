@@ -207,6 +207,7 @@
 **Status:** In Progress
 **需求对应** · F-10
 **手动验收** · 待确认
+**技术验收** · 2026-12-18 后端 270 项、前端单测 63 项、Playwright 46 项通过。手动验收待确认。[记录](phase-18-quiz.md#验收记录)
 
 ### Phase 19: 个人题库与错题复练
 **File:** [phase-19-question-bank.md](phase-19-question-bank.md)

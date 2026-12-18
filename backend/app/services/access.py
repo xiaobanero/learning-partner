@@ -2,6 +2,7 @@ import json
 from uuid import uuid4
 
 from app.agents.mindmap import render_outline
+from app.agents.quiz import render_exam_markdown, snapshot_present
 from app.db.repositories import kb
 from app.services.auth import AuthError
 from app.services.libraries import LibraryError
@@ -236,5 +237,88 @@ class Access:
                     "content": item["content"],
                 }
                 for item in filter_member_records(rows, member_id, kb_id, "mindmaps")
+            ]
+        if record_type is None or record_type == "practice":
+            exams = await self.db.conn.execute_fetchall(
+                """SELECT id, title, kb_id, include_explanation, owner_id FROM exam
+                   WHERE owner_id=? ORDER BY created_at, rowid""",
+                (member_id,),
+            )
+            rows = []
+            for exam_id, title, exam_kb_id, include_explanation, owner in exams:
+                if kb_id:
+                    sources = await self.db.conn.execute_fetchall(
+                        "SELECT kb_id FROM exam_source WHERE exam_id=?", (exam_id,)
+                    )
+                    if kb_id != exam_kb_id and kb_id not in {row[0] for row in sources}:
+                        continue
+                attempts = await self.db.conn.execute_fetchall(
+                    """SELECT id, snapshot_json, score, max_score, duration_s FROM attempt
+                       WHERE exam_id=? AND owner_id=? AND status='submitted'
+                       ORDER BY submitted_at DESC, rowid DESC LIMIT 1""",
+                    (exam_id, member_id),
+                )
+                content = ""
+                if attempts:
+                    attempt_id, snapshot_raw, score, max_score, duration_s = attempts[0]
+                    snapshots = json.loads(snapshot_raw or "[]")
+                    answer_rows = await self.db.conn.execute_fetchall(
+                        """SELECT question_id, user_answer, is_correct, score, llm_comment,
+                                  grading_status, rubric_result_json
+                           FROM attempt_answer WHERE attempt_id=?""",
+                        (attempt_id,),
+                    )
+                    answers = {row[0]: row for row in answer_rows}
+                    questions = []
+                    for snapshot in snapshots:
+                        row = answers.get(snapshot["question_id"])
+                        if not row:
+                            continue
+                        rubric_items = []
+                        if row[6]:
+                            try:
+                                rubric_items = json.loads(row[6])
+                            except (TypeError, ValueError):
+                                rubric_items = []
+                        qtype = snapshot.get("type")
+                        grading_status = row[5] or "graded"
+                        questions.append({
+                            **snapshot_present(snapshot),
+                            "user_answer": row[1] or "",
+                            "correct_answer": snapshot.get("answer") or "",
+                            "is_correct": None if row[2] is None else bool(row[2]),
+                            "score": row[3],
+                            "max_score": float(snapshot.get("score", 1.0)),
+                            "grading_status": grading_status,
+                            "grading_error": "",
+                            "feedback": row[4] or "",
+                            "rubric_items": rubric_items,
+                            "ai_graded": qtype == "short" and grading_status == "graded",
+                            "explanation": (
+                                snapshot.get("explanation") or ""
+                            ) if include_explanation else "",
+                            "sources": snapshot.get("source_refs") or [],
+                        })
+                    result = {
+                        "title": title,
+                        "score": score,
+                        "max_score": max_score,
+                        "duration_s": duration_s,
+                        "wrong_count": sum(
+                            1 for item in questions if item["is_correct"] is False
+                        ),
+                        "questions": questions,
+                    }
+                    content = render_exam_markdown(result)
+                rows.append({
+                    "type": "practice", "owner_id": owner, "kb_id": exam_kb_id,
+                    "id": exam_id, "title": title, "content": content,
+                })
+            payload["practice"] = [
+                {
+                    "id": item["id"], "title": item["title"], "kb_id": item["kb_id"],
+                    "content": item["content"],
+                }
+                for item in filter_member_records(rows, member_id, kb_id, "practice")
             ]
         return payload

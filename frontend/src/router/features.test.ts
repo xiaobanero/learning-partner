@@ -53,6 +53,12 @@ test('mindmap route is delivered in this phase', () => {
   expect(mindmap?.title).toBe('思维导图')
 })
 
+test('quiz route is delivered in this phase', () => {
+  const quiz = features.find(item => item.path === '/quiz')
+  expect(quiz?.ready).toBe(true)
+  expect(quiz?.title).toBe('自测出题')
+})
+
 test('each planned route maps to one feature and delivery phase', () => {
   const entries = Object.entries(plan)
   expect(features.length).toBeGreaterThanOrEqual(entries.length)
