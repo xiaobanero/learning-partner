@@ -174,16 +174,17 @@
 **File:** [phase-15-deep-explanation.md](phase-15-deep-explanation.md)
 **Goal:** 交付整篇、片段和选区讲解，统一五段式输出、原文引用、保存与继续追问。
 **Tasks:** 2
-**Status:** In Progress
+**Status:** Done
+**Completion:** √
 **需求对应** · F-12、阅读器的讲解衔接
-**手动验收** · 待确认
+**手动验收** · 通过（2026-12-18 用户确认）
 **技术验收** · 2026-12-17 后端 213 项、前端单测 50 项、Playwright 34 项通过。手动验收待确认。[记录](phase-15-deep-explanation.md#验收记录)
 
 ### Phase 16: 知识图谱与图编辑
 **File:** [phase-16-knowledge-graph.md](phase-16-knowledge-graph.md)
 **Goal:** 交付可追溯的力导向图和管理员共享图谱编辑，支持撤销、重做、重抽取回放与导出。
 **Tasks:** 3
-**Status:** Not Started
+**Status:** In Progress
 **需求对应** · F-08
 **手动验收** · 待确认
 
