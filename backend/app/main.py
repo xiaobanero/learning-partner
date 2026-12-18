@@ -16,6 +16,7 @@ from .api.v1 import (
     docs,
     explain,
     folders,
+    graph,
     kb,
     members,
     notes,
@@ -41,6 +42,8 @@ from .services.auth import Auth, AuthError
 from .services.document_versions import DocumentVersions
 from .services.documents import DocumentError, Documents
 from .services.explain import Explain
+from .services.graph import Graph
+from .services.graph_edits import GraphEditError, GraphEdits
 from .services.libraries import Libraries, LibraryError
 from .services.notes import NoteError, Notes
 from .services.onboarding import Onboarding
@@ -88,6 +91,9 @@ def create_app(static: Path | None = None) -> FastAPI:
                 app.state.skills = Skills(data, db)
                 await app.state.skills.startup()
                 app.state.explain = Explain(app.state)
+                app.state.graph = Graph(app.state)
+                app.state.graph_edits = GraphEdits(app.state)
+                app.state.documents.graph_edits = app.state.graph_edits
                 await app.state.documents.recover()
                 app.state.lifecycle.start()
                 try:
@@ -112,6 +118,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.add_exception_handler(OrganizationError, organization_error)
     app.add_exception_handler(NoteError, note_error)
     app.add_exception_handler(SearchError, search_error)
+    app.add_exception_handler(GraphEditError, graph_edit_error)
     app.add_exception_handler(SkillError, skill_error)
     app.add_exception_handler(ExplainError, explain_error)
     app.add_exception_handler(ConfirmationRequired, settings.confirmation)
@@ -126,6 +133,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.include_router(tags.router)
     app.include_router(notes.router)
     app.include_router(search.router)
+    app.include_router(graph.router)
     app.include_router(panel.router)
     app.include_router(qa.router)
     app.include_router(sample.router)
@@ -182,6 +190,11 @@ async def note_error(request: Request, exc: NoteError):
 
 async def search_error(request: Request, exc: SearchError):
     code = {409: 2009, 422: 1001, 503: 5002}.get(exc.status, 1000)
+    return error(exc.status, code, exc.message)
+
+
+async def graph_edit_error(request: Request, exc: GraphEditError):
+    code = {403: 1004, 409: 2009, 422: 1001}.get(exc.status, 1000)
     return error(exc.status, code, exc.message)
 
 

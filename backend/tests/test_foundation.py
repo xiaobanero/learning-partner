@@ -59,7 +59,7 @@ def test_data_persists_and_logs_are_sanitized(local_data, static):
             client.get("/qa?token=do-not-record")
             with closing(sqlite3.connect(local_data / "app.db")) as db:
                 assert db.execute("pragma journal_mode").fetchone() == ("wal",)
-                assert db.execute("pragma user_version").fetchone() == (12,)
+                assert db.execute("pragma user_version").fetchone() == (13,)
                 [(admin,)] = db.execute("select id from app_user where role='admin'")
                 secret = (local_data / ".secret").read_bytes()
                 assert len(secret) == 44
@@ -69,7 +69,7 @@ def test_data_persists_and_logs_are_sanitized(local_data, static):
     assert snapshot() == previous
     logs = (local_data / "logs" / "app.log").read_text(encoding="utf8")
     assert "do-not-record" not in logs and previous[1].decode() not in logs
-    assert any(json.loads(line).get("schema") == 12 and json.loads(line).get("mode") == "local"
+    assert any(json.loads(line).get("schema") == 13 and json.loads(line).get("mode") == "local"
                for line in logs.splitlines())
 
 

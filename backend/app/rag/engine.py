@@ -114,25 +114,39 @@ async def write_index(directory, doc_id, chunks, vectors, generation, embedding,
     if generation["vector_only"]:
         return identities, "indexed_partial", "仅向量模式，图谱未抽取，部分就绪"
     try:
-        await _extract(directory, chunks, embedding, transport)
+        await _extract(directory, chunks, identities, embedding, transport)
     except (RuntimeError, ValueError, KeyError, TypeError, json.JSONDecodeError, httpx.HTTPError):
         status, warning = "indexed_partial", "图谱抽取失败，向量已可用，部分就绪"
     return identities, status, warning
 
 
-async def _extract(directory, chunks, embedding, transport):
+async def _extract(directory, chunks, identities, embedding, transport):
     semaphore = asyncio.Semaphore(2)
-    graph = nx.Graph()
+    target = directory / "graph_chunk_entity_relation.graphml"
+    graph = await asyncio.to_thread(nx.read_graphml, target) if target.exists() else nx.Graph()
 
     async def one(chunk):
         async with semaphore:
             return await _chat(embedding, chunk.text, transport)
 
-    for payload in await asyncio.gather(*(one(chunk) for chunk in chunks)):
+    for identity, payload in zip(identities, await asyncio.gather(*(one(chunk) for chunk in chunks))):
         for entity in payload.get("entities") or []:
-            graph.add_node(entity["name"], type=entity.get("type") or "")
+            name = entity["name"]
+            old = graph.nodes[name] if name in graph else {}
+            sources = set(json.loads(old.get("source_ids", "[]")))
+            sources.add(identity)
+            graph.add_node(name, type=entity.get("type") or old.get("type", ""),
+                           description=entity.get("description") or old.get("description", ""),
+                           source_ids=json.dumps(sorted(sources)))
         for relation in payload.get("relations") or []:
-            graph.add_edge(relation["source"], relation["target"], description=relation.get("description") or "")
+            left, right = relation["source"], relation["target"]
+            old = graph.edges[left, right] if graph.has_edge(left, right) else {}
+            sources = set(json.loads(old.get("source_ids", "[]")))
+            sources.add(identity)
+            graph.add_edge(left, right, description=relation.get("description") or "",
+                           weight=float(relation.get("weight") or 1),
+                           keywords=str(relation.get("keywords") or ""),
+                           source_ids=json.dumps(sorted(sources)))
     if graph.number_of_nodes() == 0:
         raise RuntimeError("图谱抽取失败")
-    await asyncio.to_thread(nx.write_graphml, graph, str(directory / "graph_chunk_entity_relation.graphml"))
+    await asyncio.to_thread(nx.write_graphml, graph, str(target))

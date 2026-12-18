@@ -306,6 +306,8 @@ class Documents:
         await self._commit_library_params(
             generation["kb_id"], generation["chunk_size"], generation["chunk_overlap"], generation["rebuild"]
         )
+        if generation['scope_key'] == 'shared' and hasattr(self, 'graph_edits'):
+            await self.graph_edits.replay_active(generation['kb_id'])
         for item in payload["documents"]:
             self.publish(item["id"], {"status": item["status"], "warning": item["warning"]})
 
