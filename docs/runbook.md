@@ -375,6 +375,42 @@ npm --prefix frontend run test -- src/views/PathsView.test.ts
 PATH="$PWD/.venv/Scripts:$PATH" npm --prefix frontend run e2e -- e2e/phase-21.spec.ts
 ```
 
+## 阶段 22 学习工作台
+
+本阶段不新增数据库迁移，`user_version` 保持 17。首页 `/` 从占位目录切换为工作台，展示当前库与当前身份范围内的今日任务、统计、最近入库、待复习和状态。回退时停止服务，保留数据目录；可将首页恢复为原先的导航占位或直接访问各模块入口，已有任务、错题、资料与路径数据不受影响。
+
+### 范围与安全
+
+- `GET /api/v1/stats/overview` 接受可选 `kb_id`。省略时汇总当前身份可读的全部知识库；指定无权访问或不存在的库返回 `404`（`code: 2004`），不返回库名或资料标题。
+- 统计只计入共享资料和调用者自己的个人资料：文档、当前活跃索引分片的块数、图谱可见实体和本人问答会话数。同一知识库中其他成员的私人文档、块、问答、错题、学习路径与今日任务不会计入，也不会出现在响应文本里。管理员在普通工作台中同样只看到共享资料与自己的记录。
+- 今日任务来自本人学习路径中 `due_date` 等于配置时区「今天」的任务，并附带 `path_id`、`path_revision` 供完成、跳过、延期操作；无计划时返回 `plans.has_plan: false`。
+- 待复习只取本人 `status='active'` 的错题（按错次降序、最近答错升序，最多展示 5 条，`pending_review` 为总数）。最近入库列出配置时区最近 7 天内更新的共享或本人资料（最多 5 条），按本地日期展示；失败记录返回 `status: "failed"`、`error` 与 `/libraries/{kb_id}` 重试入口。
+- `service` 字段仅管理员可见，包含模型自检状态、存储健康、共享资料的失败入库队列与处理入口。成员响应中不包含 `service`、`failed_ingestions`、`storage` 或模型状态字段；顶栏「模型」状态入口也只向管理员显示。
+- 响应包含 `features.backup`（未配置，待开发 · 阶段 24）和 `features.wechat`（待开发 · 阶段 25）占位状态，以及 `errors` 区块错误映射。数据库不可用或探测失败返回 `503`（`code: 5002`），与 `state: "empty"` 的空库状态区分；单个区块异常时其他区块仍返回并标记 `errors.<区块>`。
+- 今天任务与最近入库的日期边界、本地日期都使用系统设置时区（例如 UTC 18:00 在 `Asia/Shanghai` 已是次日）。切换时区后刷新工作台，今日任务与最近 7 天窗口按新时区重新计算。
+
+### 首页交互
+
+1. 在顶栏切换知识库或直接打开 `/` 后，工作台按当前库重新请求；切库前发出的旧响应即使最后返回也不会覆盖当前库和当前账号的内容，切库时先清除已无权区块的旧数据。
+2. 今日任务复用路径页的完成、跳过、延期操作与打卡修订号；「学习路径」链接进入 `/paths` 可重新排程。点击任务目标进入既有阅读、练习或错题页；题目或资料失效时显示「目标不可用」。
+3. 最近入库的失败记录与侧栏失败队列均进入 `/libraries/{kb_id}` 的文档列表重试入口；正常资料进入 `/documents/{id}/preview`。待复习条目与「错题本」链接进入 `/wrongbook`。
+4. 无授权库时成员看到「暂无可访问的知识库」并引导联系管理员；管理员看到「还没有知识库」并可前往新建。已授权空库显示「当前知识库还没有资料」与导入、制定计划入口。服务不可用时显示错误说明、重试与返回知识库动作；单个区块失败时只在该区块显示重试，其余链接仍可使用。
+5. 管理员未完成首启向导时访问 `/` 仍跳转 `/onboarding`；成员登录后落在工作台，按授权库展示数据，等待管理员完成设置时保留原有等待提示。
+6. 页面仅使用 `theme.css` 的颜色角色，1440px 为任务、统计与双列资料/错题加侧栏状态，768px 折叠为单列且不出现横向滚动；亮暗主题与键盘导航沿用全局样式。
+
+| 请求 | 用法 |
+| --- | --- |
+| `GET /api/v1/stats/overview?kb_id=` | 汇总授权范围内的今日任务、统计、最近入库、待复习、功能占位状态与管理员服务状态。 |
+
+### 自动验证命令
+
+```sh
+python -m pytest backend/tests/test_dashboard.py
+python -m ruff check backend
+npm --prefix frontend run test -- src/views/DashboardView.test.ts src/router/features.test.ts src/components/CommandPalette.test.ts
+PATH="$PWD/.venv/Scripts:$PATH" npm --prefix frontend run e2e -- e2e/phase-22.spec.ts
+```
+
 ## 自动验证
 
 

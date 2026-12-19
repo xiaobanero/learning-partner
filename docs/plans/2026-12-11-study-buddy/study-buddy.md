@@ -247,6 +247,7 @@
 **Status:** In Progress
 **需求对应** · F-17
 **手动验收** · 待确认
+**技术验收** · 2026-12-19 后端 314 项、前端单测 89 项、Playwright 59 项通过。手动验收待确认。[记录](phase-22-dashboard.md#验收记录)
 
 ### Phase 23: 数据导出、导入与迁移
 **File:** [phase-23-data-migration.md](phase-23-data-migration.md)

@@ -17,7 +17,8 @@ function feature(path: string, title: string, phase: number, description: string
 }
 
 export const features = [
-  feature('/', '工作台', 22, '在这里查看今日任务、最近资料和待复习的错题。', '学习'),
+  feature('/', '工作台', 22, '在这里查看今日任务、最近资料和待复习的错题。', '学习',
+    () => import('../views/DashboardView.vue')),
   feature('/search', '知识搜索', 7, '查找知识库中的相关片段，定位到原文。', '学习',
     () => import('../views/SearchView.vue')),
   feature('/qa', '知识问答', 8, '围绕资料提问，查看带有出处的回答。', '学习',

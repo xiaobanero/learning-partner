@@ -34,6 +34,7 @@ from .api.v1 import (
     search,
     settings,
     skills,
+    stats,
     tags,
     wrongbook,
 )
@@ -47,6 +48,7 @@ from .rag.engine import storage_health
 from .rag.search import SearchError
 from .services.access import Access, AccessDenied
 from .services.auth import Auth, AuthError
+from .services.dashboard import Dashboard, DashboardError
 from .services.document_versions import DocumentVersions
 from .services.documents import DocumentError, Documents
 from .services.exams import Exams
@@ -109,6 +111,7 @@ def create_app(static: Path | None = None) -> FastAPI:
                 app.state.bank = QuestionBank(app.state)
                 app.state.wrongbook = WrongBook(app.state)
                 app.state.paths = Paths(app.state)
+                app.state.dashboard = Dashboard(app.state)
                 app.state.explain = Explain(app.state)
                 app.state.mindmaps = Mindmaps(app.state)
                 app.state.graph = Graph(app.state)
@@ -144,6 +147,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.add_exception_handler(MindmapError, mindmap_error)
     app.add_exception_handler(QuizError, quiz_error)
     app.add_exception_handler(PathError, path_error)
+    app.add_exception_handler(DashboardError, dashboard_error)
     app.add_exception_handler(ConfirmationRequired, settings.confirmation)
     app.include_router(auth.router)
     app.include_router(members.router)
@@ -167,6 +171,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.include_router(bank.router)
     app.include_router(wrongbook.router)
     app.include_router(paths.router)
+    app.include_router(stats.router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):
@@ -246,5 +251,10 @@ async def quiz_error(request: Request, exc: QuizError):
 
 
 async def path_error(request: Request, exc: PathError):
+    code = {403: 1004, 404: 2004, 409: 2009, 410: 2010, 422: 1001, 503: 5002}.get(exc.status, 1000)
+    return error(exc.status, code, exc.message)
+
+
+async def dashboard_error(request: Request, exc: DashboardError):
     code = {403: 1004, 404: 2004, 409: 2009, 410: 2010, 422: 1001, 503: 5002}.get(exc.status, 1000)
     return error(exc.status, code, exc.message)

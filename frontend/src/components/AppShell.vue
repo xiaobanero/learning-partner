@@ -206,7 +206,7 @@ watch(() => route.path, async (_, old) => {
       <button class="command" type="button" title="搜索或跳转" @click="openPalette">
         <Search />搜索或跳转<kbd>Ctrl K</kbd>
       </button>
-      <RouterLink class="status" to="/settings" :class="{ ready:modelStatus.ready }"
+      <RouterLink v-if="auth.isAdmin" class="status" to="/settings" :class="{ ready:modelStatus.ready }"
                   :title="modelStatus.title">模型</RouterLink>
       <span class="status" title="待开发 · 阶段 25">微信</span>
       <ThemeSwitcher compact />

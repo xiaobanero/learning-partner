@@ -56,5 +56,5 @@ export const useLibraries = defineStore('libraries', () => {
     items.value = items.value.filter(item=>item.id!==id)
     if (selected.value===id) select('')
   }
-  return { items, current, loading, error, notice, denied, refresh, forget }
+  return { items, current, loading, error, notice, denied, select, refresh, forget }
 })

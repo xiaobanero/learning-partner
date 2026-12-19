@@ -8,10 +8,12 @@ withDefaults(defineProps<{
   busy?: boolean
   title?: string
   emptyText?: string
+  planHref?: string
 }>(), {
   busy: false,
   title: '今日任务',
   emptyText: '今天没有待办任务',
+  planHref: '',
 })
 
 const emit = defineEmits<{
@@ -29,7 +31,10 @@ function canAct(task: PathTask) {
   <section class="today-tasks" :aria-label="title">
     <header class="today-head">
       <h3>{{ title }}</h3>
-      <span class="today-count">{{ tasks.length }} 项</span>
+      <div class="today-links">
+        <RouterLink v-if="planHref" :to="planHref" class="plan-link">学习路径</RouterLink>
+        <span class="today-count">{{ tasks.length }} 项</span>
+      </div>
     </header>
     <p v-if="!tasks.length" class="hint">{{ emptyText }}</p>
     <ul v-else class="task-list">
@@ -71,7 +76,10 @@ function canAct(task: PathTask) {
 }
 .today-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .today-head h3 { font-size: 17px; margin: 0; }
+.today-links { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .today-count { font-size: 13px; color: var(--text-muted); }
+.plan-link { color: var(--action); text-decoration: none; font-size: 13px; }
+.plan-link:hover { text-decoration: underline; }
 .task-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
 .task-item {
   display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;

@@ -11,6 +11,12 @@ const plan: Record<string, number> = {
   '/paths': 21, '/wechat': 25
 }
 
+test('dashboard route is delivered in this phase', () => {
+  const dashboard = features.find(item => item.path === '/')
+  expect(dashboard?.ready).toBe(true)
+  expect(dashboard?.title).toBe('工作台')
+})
+
 test('search route is delivered in this phase', () => {
   const search = features.find(item => item.path === '/search')
   expect(search?.ready).toBe(true)

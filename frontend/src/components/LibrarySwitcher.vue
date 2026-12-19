@@ -14,6 +14,10 @@ async function sync() {
 }
 function change(event:Event) {
   const id = (event.target as HTMLSelectElement).value
+  if (route.path === '/') {
+    store.select(id)
+    return
+  }
   void router.push('/libraries/'+id)
 }
 watch(()=>route.path,sync,{immediate:true})
