@@ -63,6 +63,17 @@ class Auth:
         rows = await conn.execute_fetchall("SELECT changes()")
         return rows[0][0]
 
+    async def _ownership_pending(self, user_id):
+        try:
+            rows = await self.db.conn.execute_fetchall(
+                """SELECT 1 FROM restore_account_map
+                   WHERE target_user_id=? AND status IN ('pending', 'quarantined') LIMIT 1""",
+                (user_id,),
+            )
+        except Exception:  # noqa: BLE001 - older schema before migration 18
+            return False
+        return bool(rows)
+
     async def actor_from_token(self, token):
         if not token:
             return None
@@ -76,6 +87,8 @@ class Auth:
             return None
         user_id, username, role, enabled, expires, revoked = rows[0]
         if revoked or not enabled or parse_stamp(expires) <= self.clock.now():
+            return None
+        if await self._ownership_pending(user_id):
             return None
         return Actor(user_id, username, role)
 
@@ -97,6 +110,8 @@ class Auth:
             (username if isinstance(username, str) else "",),
         )
         actor = None
+        if len(rows) == 1 and await self._ownership_pending(rows[0][0]):
+            raise AuthError(403, "账号归属待管理员核对，暂不可登录")
         if len(rows) == 1 and rows[0][3] == 1 and verify_password(password, rows[0][4]):
             actor = Actor(rows[0][0], rows[0][1], rows[0][2])
         if actor is None:

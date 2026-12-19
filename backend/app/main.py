@@ -19,6 +19,7 @@ from .api.v1 import (
     doc_groups,
     docs,
     explain,
+    export,
     folders,
     graph,
     kb,
@@ -48,6 +49,8 @@ from .rag.engine import storage_health
 from .rag.search import SearchError
 from .services.access import Access, AccessDenied
 from .services.auth import Auth, AuthError
+from .services.backup import BackupError, BackupService
+from .services.backup_restore import BackupRestore, RestoreError
 from .services.dashboard import Dashboard, DashboardError
 from .services.document_versions import DocumentVersions
 from .services.documents import DocumentError, Documents
@@ -96,6 +99,8 @@ def create_app(static: Path | None = None) -> FastAPI:
                 app.state.libraries = Libraries(data, app.state.settings)
                 app.state.onboarding = Onboarding(data, app.state.settings)
                 app.state.documents = Documents(data, app.state.settings, app.state.access)
+                app.state.backup = BackupService(app.state)
+                app.state.backup_restore = BackupRestore(app.state)
                 app.state.versions = DocumentVersions(app.state)
                 app.state.recycle = Recycle(app.state)
                 app.state.lifecycle = LifecycleJobs(app.state)
@@ -118,6 +123,7 @@ def create_app(static: Path | None = None) -> FastAPI:
                 app.state.graph_edits = GraphEdits(app.state)
                 app.state.documents.graph_edits = app.state.graph_edits
                 await app.state.documents.recover()
+                await app.state.backup_restore.recover()
                 app.state.lifecycle.start()
                 try:
                     yield
@@ -149,9 +155,12 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.add_exception_handler(PathError, path_error)
     app.add_exception_handler(DashboardError, dashboard_error)
     app.add_exception_handler(ConfirmationRequired, settings.confirmation)
+    app.add_exception_handler(BackupError, export.failure)
+    app.add_exception_handler(RestoreError, export.failure)
     app.include_router(auth.router)
     app.include_router(members.router)
     app.include_router(settings.router)
+    app.include_router(export.router)
     app.include_router(kb.router)
     app.include_router(docs.router)
     app.include_router(doc_groups.router)

@@ -411,6 +411,78 @@ npm --prefix frontend run test -- src/views/DashboardView.test.ts src/router/fea
 PATH="$PWD/.venv/Scripts:$PATH" npm --prefix frontend run e2e -- e2e/phase-22.spec.ts
 ```
 
+## 阶段 23 数据导出、导入与迁移
+
+本阶段新增 `0018_backup.sql`，数据库版本升至 18，建立 `backup_job`、`restore_job`、`restore_kb_map`、`restore_account_map`、`restore_state` 表。升级前停止写入并保存整个数据目录（包含 `.secret`），使用阶段 22 数据与程序保留可回退副本；旧版程序不得直接打开版本 18 数据库。阶段 24 将复用这些备份/恢复记录表。
+
+管理入口为 [数据管理](http://127.0.0.1:8000/settings/data)（仅管理员），知识库卡片也提供单库「导出」入口。成员访问接口返回 403，页面只显示无操作权限提示。
+
+### 导出
+
+- 支持全量（`scope=full`）或单库（`scope=kb` + `kb_id`）。导出期间持有数据库写锁并采集 SQLite 一致快照，并发写入等待快照完成后继续；逻辑复制白名单表生成干净 `app.db`，打包原件、向量/图谱/KV、归属关系及全量模式下的可导入技能。
+- 绝不包含：密码哈希、邀请与重置令牌、登录会话、邀请绑定、应用 `.secret`、`pending_embedding`、设置表中的加密凭证、日志、备份、临时文件、原始 `app.db` 或其 WAL/SHM。`app_user.password_hash` 置空；`settings.json` 使用非密钥白名单字段，不含 `api_key`、`base_url`。
+- 单库包只包含所选库的文档、片段、队列、试卷、错题、路径及文件；涉及其他库的跨范围试卷和派生记录（作答、错题、路径）整项排除，并在清单 `excluded` 中给出数量。全量包才携带 `skills/imported/` 与导入技能记录。
+- 文件名为 `study-buddy-backup-{YYYYMMDD-HHmm}-{full|kb-<kb_id>}.zip`，位于 `data/exports/{job_id}/`。后台任务记录进度与阶段，下载接口重新校验管理员身份。清单 `manifest.json` 记录格式主版本、应用版本、架构版本、带时区导出时间、范围、库列表、表/文件计数、排除计数与每个文件的 SHA-256 和大小。
+- 凭证不会迁移到目标环境：模型、联网、微信等凭证需在目标环境系统设置重新配置。
+
+| 请求 | 用法 |
+| --- | --- |
+| `POST /api/v1/export/jobs` | 管理员提交 `{ "scope": "full" }` 或 `{ "scope": "kb", "kb_id": "..." }`，返回 202 和任务进度。 |
+| `GET /api/v1/export/jobs` | 列出最近导出任务。 |
+| `GET /api/v1/export/jobs/{id}` | 读取进度、阶段、错误和清单摘要。 |
+| `GET /api/v1/export/jobs/{id}/download` | 下载完成的备份包，再次校验管理员权限。 |
+
+### 导入预检与冲突处理
+
+1. 在 `/settings/data` 选择 ZIP 备份包，服务端写入 `data/imports/{restore_id}/package.zip` 并解包预检。逐项校验：ZIP 可读、清单格式与主版本（仅支持主版本 1，架构版本不得高于当前 18）、路径越界、符号链接条目、重复文件、声明与实际解压字节数/文件数、每个文件大小和 SHA-256、`app.db` 完整性与版本、禁止包含凭证/会话/设置密钥，以及 `settings.json` 不得有敏感字段。失败返回 422，原活动数据不变。
+2. 预检预览列出范围、库/文档/片段数量、排除计数、同名库冲突与账号映射。冲突处理可选：
+   - 新建副本（默认）：为导入库分配新 ID 并重映射文档、块、笔记、问答、题目、试卷、作答、错题、路径、附件、引用与个人分区；同名冲突时自动追加「(导入)」等后缀，保留目标已有库。
+   - 覆盖同名库：需先确认；提交前自动生成并校验 `data/exports/pre-import-*.zip` 恢复前副本，校验失败立即终止且原库可用。覆盖保留目标库现行 `kb_member` 授权，不采用源包授权；源包授权仅出现在报告中作参考。
+   - 跳过同名库：仅导入不冲突的库。
+3. 导入账号按用户名映射：管理员映射到目标管理员；已有同名成员标记待核对；不存在则新建禁用且无口令的成员账号，标记待核对。管理员在[成员管理](http://127.0.0.1:8000/settings/members)的「导入账号归属」确认或隔离；待核对/已隔离账号即使持有原口令也不能登录，已有会话失效。新库不会自动授予任何成员权限。
+4. 新库同时重映射账号、库、文档、块、索引目录、`kv_store_text_chunks.json` 引用、路径任务引用和个人分区目录 `rag/{kb_id}/personal/{user_id}`。无法证明归属的记录或个人分区被移入 `data/imports/{id}/quarantine/`，在报告中计数，相关索引标记待重建。
+5. 恢复索引时比较目标环境当前 Embedding 模型与维度：一致则复用，不一致或未配置则标记「待重建」（`pending` 摘要并在报告中给出 `index_rebuild` 入口），可在恢复报告或系统设置触发重建。
+
+### 暂存、切换与断点恢复
+
+- 先在 `data/imports/{id}/stage/` 暂存转换后的数据库与文件；`restore_job` 依次持久化状态 `staged` → `switched` → `verified`。切换阶段持有写锁、清理索引缓存、关闭并重新打开 SQLite 句柄，将库文件与数据库在同一快照标记下原子提交：数据库 `restore_state.committed_snapshot`、原件与索引目录的 `.restore-snapshot` 文件写入同一快照 ID，防止旧数据库搭配新索引。
+- 每次切换前在暂存目录保存 `rollback/app.db` 并暂存被覆盖目录。进程在任一节点中断后，下次启动自动执行恢复：
+  - `staged`：尚未触碰活动数据，清除暂存并标记失败，原库与索引继续可用。
+  - `switched`：校验数据库与原件/索引快照标记一致则继续完成 `verified`；不一致则用回退副本与暂存目录恢复切换前数据并标记失败。
+  - `verified`：清理暂存目录，保持已校验数据。
+- 不要手工删除 `data/imports/` 中处于 `staged`/`switched` 的目录，否则重启无法完成校验或回退。可先停止服务、整体复制 `data/`，再排查。
+
+| 请求 | 用法 |
+| --- | --- |
+| `POST /api/v1/export/import/preflight` | 管理员上传 multipart `file`，保存预检并返回 `token`、清单摘要、冲突与账号预览。 |
+| `POST /api/v1/export/import/commit` | 提交 `{ "token": "...", "mode": "new|overwrite|skip", "confirm": bool }`。覆盖同名库必须 `confirm: true`。返回持久化恢复任务与报告。 |
+| `GET /api/v1/export/import/jobs`、`GET /api/v1/export/import/jobs/{id}` | 查看导入任务状态与报告。 |
+| `GET /api/v1/members/ownership` | 管理员查看导入账号归属映射（待核对/已核对/已隔离）。 |
+| `POST /api/v1/members/ownership/{id}` | 提交 `{ "verified": true|false }` 确认归属（启用成员）或隔离（停用并撤销会话）。 |
+
+恢复报告包含：导入/跳过库及索引状态、凭证重配提示、成员归属核对链接、索引重建入口、排除计数、隔离计数、恢复前副本文件名和源包授权参考。
+
+### 手动验收与回退步骤
+
+准备三个独立目录：源环境、目标环境和回退副本（各用独立 `APP_DATA_DIR`，不同时写同一目录）。源环境保留管理员和两名成员授权，导入一份带跨库试卷样本的数据。
+
+1. 管理员在 `/settings/data` 执行全量导出，再对单个库执行导出。核对文件名、清单文件数量与 SHA-256；确认单库包内不出现其他库名称、独有标记、另一库附件、凭证或日志。
+2. 在目标空数据卷启动并登录，上传全量包查看预检，提交导入；在系统设置重新配置 Embedding 等凭证，在成员页核对归属并授予所需库权限。对照原件预览、搜索命中、试卷、作答记录和学习路径。上传损坏 ZIP 应显示错误且目标原库仍可访问。
+3. 在含同名库的测试环境分别预览新建、覆盖、跳过。覆盖必须经过危险操作确认并生成 `data/exports/pre-import-*.zip`；验证目标库 `kb_member` 授权未因源包改变，待核对成员的既有账号不能登录。在 `staged`、`switched`、`verified` 三处模拟中断（自动化测试通过 `crash_point` 覆盖）：重启后分别保持原数据、继续校验或完成清理；篡改快照标记时能回退到切换前数据。
+4. 在 1440px 与 768px 检查预检明细、冲突选项、失败反馈、恢复报告与危险操作确认，亮暗主题均使用 `theme.css` 角色且无横向滚动；成员在 `/settings/data` 不看到导入导出控件。
+5. 回退：发现问题时停止服务，保留当前数据目录。若处于暂存阶段，重启后自动丢弃暂存并保留原数据；若已覆盖提交，用 `data/exports/pre-import-*.zip` 导入匹配应用版本，或停止服务后用验收前完整数据目录副本恢复，再重新核对授权与凭证。回退操作不应直接覆盖唯一原件。
+
+### 自动验证命令
+
+```sh
+./.venv/Scripts/python.exe -m pytest backend/tests/test_backup_export.py backend/tests/test_backup_restore.py
+./.venv/Scripts/python.exe -m ruff check backend
+./.venv/Scripts/python.exe -m pytest backend/tests
+npm --prefix frontend run test
+npm --prefix frontend run build
+PATH="$PWD/.venv/Scripts:$PATH" npm --prefix frontend run e2e -- e2e/phase-23.spec.ts
+```
+
 ## 自动验证
 
 

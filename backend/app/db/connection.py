@@ -7,6 +7,27 @@ from pathlib import Path
 
 import aiosqlite
 
+MIGRATIONS = (
+    "0001_base.sql",
+    "0002_settings.sql",
+    "0003_libraries.sql",
+    "0004_access.sql",
+    "0005_documents.sql",
+    "0006_notes.sql",
+    "0007_qa.sql",
+    "0008_sample_questions.sql",
+    "0009_organization.sql",
+    "0010_document_lifecycle.sql",
+    "0011_skills.sql",
+    "0012_explain.sql",
+    "0013_graph_edit.sql",
+    "0014_mindmap.sql",
+    "0015_quiz.sql",
+    "0016_wrongbook.sql",
+    "0017_paths.sql",
+    "0018_backup.sql",
+)
+
 
 def prepare(data: Path):
     data.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -35,25 +56,7 @@ class Database:
             await conn.execute("PRAGMA journal_mode=WAL")
             await conn.execute("PRAGMA foreign_keys=ON")
             [(version,)] = await conn.execute_fetchall("PRAGMA user_version")
-            migrations = (
-                "0001_base.sql",
-                "0002_settings.sql",
-                "0003_libraries.sql",
-                "0004_access.sql",
-                "0005_documents.sql",
-                "0006_notes.sql",
-                "0007_qa.sql",
-                "0008_sample_questions.sql",
-                "0009_organization.sql",
-                "0010_document_lifecycle.sql",
-                "0011_skills.sql",
-                "0012_explain.sql",
-                "0013_graph_edit.sql",
-                "0014_mindmap.sql",
-                "0015_quiz.sql",
-                "0016_wrongbook.sql",
-                "0017_paths.sql",
-            )
+            migrations = MIGRATIONS
             if not 0 <= version <= len(migrations):
                 raise RuntimeError(f"Unsupported schema version: {version}")
             for migration in migrations[version:]:

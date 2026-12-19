@@ -112,7 +112,7 @@ test('edit chunk size and retain active snapshot after reload', async ({request,
   await expect(page.getByRole('combobox')).toHaveValue('')
 })
 
-test('mobile controls fit and export remains disabled until phase 23', async ({page}) => {
+test('mobile controls fit and library export entry opens data settings', async ({page}) => {
   await page.setViewportSize({width:390,height:844})
   await page.goto('/libraries')
   const dialog = page.getByRole('dialog')
@@ -130,7 +130,10 @@ test('mobile controls fit and export remains disabled until phase 23', async ({p
   expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true)
   await dialog.getByRole('button',{name:'取消'}).click()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390)
-  const button = item.getByRole('button',{name:'导出'})
-  await expect(button).toBeDisabled()
-  await expect(button).toHaveAttribute('title','待开发 · 阶段 23')
+  const exportLink = item.getByRole('link',{name:'导出'})
+  await expect(exportLink).toHaveAttribute('href', /\/settings\/data\?kb=/)
+  await exportLink.click()
+  await expect(page).toHaveURL(/\/settings\/data\?kb=/)
+  await expect(page.getByRole('heading',{name:'数据管理',level:1})).toBeVisible()
+  await expect(page.getByRole('radio',{name:'单个知识库'})).toBeChecked()
 })

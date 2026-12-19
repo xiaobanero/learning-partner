@@ -257,6 +257,7 @@
 **Status:** In Progress
 **需求对应** · F-16
 **手动验收** · 待确认
+**技术验收** · 2026-12-19 后端 330 项、前端单测 90 项、Playwright 64 项通过。手动验收待确认。[记录](phase-23-data-migration.md#验收记录)
 
 ### Phase 24: 定时备份与恢复
 **File:** [phase-24-scheduled-backups.md](phase-24-scheduled-backups.md)

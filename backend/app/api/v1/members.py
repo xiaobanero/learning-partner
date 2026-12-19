@@ -3,7 +3,9 @@ from fastapi.responses import JSONResponse
 
 from app.api.deps import require_admin
 from app.api.v1.auth import failure, ok, payload
+from app.core.errors import error
 from app.services.auth import AuthError
+from app.services.backup_restore import RestoreError
 
 router = APIRouter(prefix="/api/v1/members", dependencies=[Depends(require_admin)])
 
@@ -36,6 +38,27 @@ async def cancel_invite(request: Request, invite_id: str):
     except AuthError as exc:
         return failure(exc)
     return ok(None)
+
+
+@router.get("/ownership")
+async def ownership(request: Request):
+    return ok(await request.app.state.backup_restore.ownership())
+
+
+@router.post("/ownership/{mapping_id}")
+async def verify_ownership(request: Request, mapping_id: str):
+    try:
+        await require_admin(request)
+        body = await payload(request)
+        if set(body) - {"verified"} or type(body.get("verified")) is not bool:
+            raise RestoreError(422, "请指定核对结果")
+        return ok(
+            await request.app.state.backup_restore.verify_ownership(
+                mapping_id, body["verified"]
+            )
+        )
+    except RestoreError as exc:
+        return error(exc.status, {404: 2004, 422: 1001}.get(exc.status, 1000), exc.message)
 
 
 @router.post("/{user_id}/password-reset")

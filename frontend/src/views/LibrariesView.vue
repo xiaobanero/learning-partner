@@ -153,7 +153,9 @@ async function submit(confirmed=false) {
         <footer>
           <time :datetime="item.updated_at">更新于 {{ localTime(item.updated_at).slice(0,16) }}</time>
           <button @click="open('编辑',item)"><Pencil />编辑</button>
-          <button disabled title="待开发 · 阶段 23"><Download />导出</button>
+          <RouterLink v-if="!member" class="export-link" :to="'/settings/data?kb='+item.id"
+            title="导出该知识库"><Download />导出</RouterLink>
+          <button v-else disabled title="仅管理员可导出"><Download />导出</button>
           <button class="delete" @click="open('删除',item)"><Trash2 />删除</button>
           <RouterLink v-if="!detail" :to="'/libraries/'+item.id">进入<ArrowRight /></RouterLink>
         </footer>

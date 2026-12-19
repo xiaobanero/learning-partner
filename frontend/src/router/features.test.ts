@@ -79,6 +79,12 @@ test('paths route is delivered in this phase', () => {
   expect(paths?.title).toBe('学习路径')
 })
 
+test('data settings route is delivered in this phase', () => {
+  const item = features.find(feature => feature.path === '/settings/data')
+  expect(item?.ready).toBe(true)
+  expect(item?.title).toBe('数据管理')
+})
+
 test('each planned route maps to one feature and delivery phase', () => {
   const entries = Object.entries(plan)
   expect(features.length).toBeGreaterThanOrEqual(entries.length)

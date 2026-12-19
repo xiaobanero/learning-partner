@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '../api/client'
 import { requestLibraries, type Library } from '../api/libraries'
 import { localTime } from '../api/settings'
+import { listOwnership, verifyOwnership, type OwnershipRow } from '../api/backup'
 import { useAuth } from '../stores/auth'
 
 interface Invite {
@@ -21,6 +22,13 @@ interface Member {
 const labels: Record<string, string> = {
   pending: '待使用', used: '已使用', expired: '已过期', cancelled: '已取消',
 }
+const ownershipLabels: Record<string, string> = {
+  pending: '待核对', verified: '已核对', quarantined: '已隔离',
+}
+const ownership = ref<OwnershipRow[]>([])
+const ownershipBusy = ref('')
+const ownershipError = ref('')
+const ownershipNote = ref('')
 const auth = useAuth()
 const libraries = ref<Library[]>([])
 const invites = ref<Invite[]>([])
@@ -35,15 +43,39 @@ const error = ref('')
 const busy = ref(false)
 const dropping = computed(() => removed.value.map(item => item.name).join('、'))
 
+async function loadOwnership() {
+  try {
+    ownership.value = await listOwnership()
+  } catch {
+    ownership.value = []
+  }
+}
+
 async function refresh() {
   const [inviteRows, memberRows, libraryRows] = await Promise.all([
     api<Invite[]>('/api/v1/members/invites'),
     api<Member[]>('/api/v1/members'),
     requestLibraries(),
+    loadOwnership(),
   ])
   invites.value = inviteRows
   members.value = memberRows
   libraries.value = libraryRows
+}
+
+async function verifyOwnershipRow(row: OwnershipRow, verified: boolean) {
+  if (ownershipBusy.value) return
+  ownershipBusy.value = row.id
+  ownershipError.value = ownershipNote.value = ''
+  try {
+    await verifyOwnership(row.id, verified)
+    ownershipNote.value = verified ? `已核对 ${row.source_username} 的归属` : `已隔离 ${row.source_username}`
+    await refresh()
+  } catch (failure) {
+    ownershipError.value = (failure as Error).message
+  } finally {
+    ownershipBusy.value = ''
+  }
 }
 
 onMounted(async () => {
@@ -185,6 +217,25 @@ async function resetPassword(member: Member) {
         </article>
         <p v-if="!members.length">还没有成员。</p>
       </section>
+      <section v-if="ownership.length" class="panel ownership">
+        <h2>导入账号归属</h2>
+        <p class="ownership-hint">导入后的成员账号需管理员核对归属；未核对账号禁止登录。</p>
+        <p v-if="ownershipError" role="alert">{{ ownershipError }}</p>
+        <p v-if="ownershipNote" role="status">{{ ownershipNote }}</p>
+        <article v-for="row in ownership" :key="row.id">
+          <h3>{{ row.source_username }}
+            <span class="state" :class="row.status">{{ ownershipLabels[row.status] || row.status }}</span>
+          </h3>
+          <p>来源账号：{{ row.source_username }}（{{ row.source_role }}） · 目标账号：{{ row.target_username || '未映射' }}</p>
+          <p v-if="row.status === 'pending'">归属待管理员核对，未核对账号暂不可登录。</p>
+          <div v-if="row.status === 'pending'" class="row">
+            <button type="button" :disabled="ownershipBusy === row.id"
+              @click="verifyOwnershipRow(row, true)">确认归属</button>
+            <button type="button" :disabled="ownershipBusy === row.id"
+              @click="verifyOwnershipRow(row, false)">隔离账号</button>
+          </div>
+        </article>
+      </section>
       <dialog ref="dialog" class="kb-dialog" aria-label="确认撤权">
         <h2>确认撤权</h2>
         <p>将取消「{{ dropping }}」的访问。</p>
@@ -219,6 +270,16 @@ async function resetPassword(member: Member) {
   background: var(--action); color: var(--on-action); border-radius: 8px; padding: 10px 16px; justify-content: center;
 }
 .members .primary:not(:disabled):hover { background: var(--action-hover); color: var(--on-action); }
+.members .ownership-hint { font-size: 13px; color: var(--subtle); margin-bottom: 8px; line-height: 1.7; }
+.members .ownership h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.members .ownership .state {
+  font-size: 12px; padding: 3px 9px; border-radius: 15px; background: var(--surface-muted); color: var(--subtle);
+}
+.members .ownership .state.pending { background: var(--warning-bg); color: var(--warning); }
+.members .ownership .state.verified { background: var(--success-bg); color: var(--success); }
+.members .ownership .state.quarantined { background: var(--danger-bg); color: var(--danger); }
+.members .ownership [role=status] { color: var(--success); font-size: 14px; margin: 8px 0; }
+.members .ownership [role=alert] { color: var(--danger); background: var(--danger-bg); padding: 8px 10px; border-radius: 8px; }
 @media (max-width: 735px) {
   .members .panel { padding: 16px; }
   .members .primary { width: 100%; }
