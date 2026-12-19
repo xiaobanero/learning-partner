@@ -567,6 +567,23 @@ def test_baseline_script_prepares_and_searches_two_documents(tmp_path):
         stop_process(stub)
 
 
+def test_baseline_script_groups_acceptance_chunks_into_reasonable_documents():
+    from app.rag.chunking import chunk_blocks
+    from app.rag.parsers import Block
+
+    spec = importlib.util.spec_from_file_location("run_baseline", BASELINE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.chunks_per_document(2) == 1
+    assert module.chunks_per_document(10000) == 100
+    text = module.synthetic_document(1, 12, 1000)
+    chunks = chunk_blocks([Block("paragraph", text)], "性能样本", 1000, 120)
+    assert len(chunks) == 12
+    assert all("主轴" in chunk.text for chunk in chunks)
+    small = module.synthetic_document(2, 5, 40)
+    assert len(chunk_blocks([Block("paragraph", small)], "性能样本", 40, 0)) == 5
+
+
 class tracking_paths:
     def __init__(self, monkeypatch, owner_id):
         self.monkeypatch = monkeypatch

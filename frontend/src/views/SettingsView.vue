@@ -7,6 +7,7 @@ import ThemeSwitcher from '../components/ThemeSwitcher.vue'
 import { requestSettings, type Settings } from '../api/settings'
 import { requestLibraries, type Library } from '../api/libraries'
 import { deleteSample, onboardingStatus } from '../api/onboarding'
+import { readCalibration, type QaCalibration } from '../api/qa'
 import { reindexLibrary } from '../api/documents'
 import { useAuth } from '../stores/auth'
 
@@ -23,10 +24,25 @@ const message = ref('')
 const saving = ref(false)
 const rebuilding = ref(false)
 const sampleReady = ref(false)
+const calibration = ref<QaCalibration>()
 const sampleNote = ref('')
 const zones = ['Asia/Shanghai','UTC','Asia/Tokyo','Asia/Hong_Kong','Europe/London','America/New_York']
 const advanced = computed(() => tab.value==='检索')
 watch([system,retrieval,tab], () => { error.value = message.value = '' }, { deep:true, flush:'sync' })
+
+function calibrationText(value?: QaCalibration) {
+  if (!value) return '评分验证状态暂不可用'
+  const parts: string[] = []
+  const vector = value.vector
+  if (vector?.validated) parts.push('向量评分已验证')
+  else if (vector) parts.push('向量评分验证失效' + (vector.reason ? '：' + vector.reason : ''))
+  else parts.push('向量评分尚未校准')
+  const rerank = value.rerank
+  if (rerank?.validated) parts.push('重排评分已验证')
+  else if (rerank) parts.push('重排评分验证失效' + (rerank.reason ? '：' + rerank.reason : ''))
+  else parts.push('重排评分尚未校准')
+  return parts.join(' · ')
+}
 
 async function load() {
   error.value = ''
@@ -36,6 +52,7 @@ async function load() {
     retrieval.value = {...data.retrieval}
     system.value = {...data.system}
     sampleReady.value = Boolean((await onboardingStatus()).sample)
+    try { calibration.value = await readCalibration() } catch { calibration.value = undefined }
   } catch (failure) { error.value = (failure as Error).message }
 }
 
@@ -91,6 +108,9 @@ async function saveOptions() {
   try {
     const patch = advanced.value ? { retrieval: retrieval.value } : { system: system.value }
     saved.value = await requestSettings('', 'PUT', patch)
+    if (advanced.value) {
+      try { calibration.value = await readCalibration() } catch { calibration.value = undefined }
+    }
     message.value = '已保存'
   } catch (failure) { error.value = (failure as Error).message }
   finally { saving.value = false }
@@ -162,7 +182,7 @@ onMounted(async () => {
               <label class="check"><input type="checkbox" v-model="retrieval.bm25" />启用 BM25 关键词检索</label>
               <label class="check"><input type="checkbox" v-model="retrieval.vector_only" />仅向量模式</label>
             </div>
-            <p class="hint">当前阈值 {{ saved.retrieval.threshold.toFixed(2) }} · 评分验证将在阶段 08 开放</p>
+            <p class="hint" role="status">当前阈值 {{ saved.retrieval.threshold.toFixed(2) }} · 评分验证：{{ calibrationText(calibration) }}</p>
           </template>
           <template v-else>
             <div class="group-title">
@@ -246,7 +266,7 @@ onMounted(async () => {
 .settings .wide { grid-column: 1 / -1; }
 #llm .params { grid-template-columns: repeat(3,minmax(0,1fr)) auto; }
 .settings label, .settings .key-field { display: grid; gap: 7px; font-size: 14px; line-height: 20px; min-width: 0; color: var(--text); font-weight: 500; }
-.settings input:not([type=checkbox]), .settings select, .settings output {
+.settings input:not([type=checkbox]):not([type=radio]), .settings select, .settings output {
   display: block; padding: 0 12px; height: 40px; font: inherit; line-height: 38px; font-weight: 400;
   width: 100%; min-width: 0; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--text); background: var(--surface);
 }
@@ -268,7 +288,7 @@ onMounted(async () => {
 @media(max-width: 730px) {
   .settings-card { padding: 18px; }
   .settings .form-grid { grid-template-columns: minmax(0,1fr); }
-  #llm .params, .settings .params { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+  #llm .params, .settings #llm .params, .settings .params { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
   .setting-tabs { justify-content: space-between; gap: 0; }
   .setting-tabs :is(button,a) { padding: 8px 2px; font-size: 14px; }
   .settings .feedback { width: 100%; }

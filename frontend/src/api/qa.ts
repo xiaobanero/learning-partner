@@ -152,3 +152,20 @@ export async function excerptMessage(
   })
   return ok<Record<string, unknown>>(response)
 }
+
+export interface QaCalibrationResult {
+  fingerprint?: unknown[]
+  validated?: boolean
+  reason?: string
+  semantics?: string
+  sample_count?: number
+  created_at?: string
+  threshold?: number
+}
+
+export type QaCalibration = Partial<Record<'vector' | 'rerank', QaCalibrationResult>>
+
+export async function readCalibration() {
+  const response = await fetch('/api/v1/qa/calibration', { cache: 'no-store' })
+  return ok<QaCalibration>(response)
+}

@@ -133,7 +133,7 @@ Windows 与 Linux 不共享虚拟环境。两端需要分别重新构建前端�
 .\.venv\Scripts\python.exe backend/tests/performance/run_baseline.py --scenario search --base-url http://127.0.0.1:8000 --dataset-size 10000
 ```
 
-`prepare-search` 向名为「性能验收」的库导入合成文档，并等到入库完成。`search` 先核对已索引片段数量。`dataset-size` 为 10000 时预热 5 次、再测 100 次；P95 是排序后的第 95 个样本。超时计入失败并保留在样本里，不能删掉后重算。输出会标明本次是替身还是真实 Embedding。小于验收规模时脚本仍会跑完，但只用 1 次预热和 20 个样本，不能代替验收。真实 Embedding 下单库万级片段的 P95 < 500ms 是手动验收，自动化测试不会执行 `--dataset-size 10000`。
+`prepare-search` 向名为「性能验收」的库导入合成文档，并等到入库完成。`search` 先核对已索引片段数量。`dataset-size` 为 10000 时预热 5 次、再测 100 次；P95 是排序后的第 95 个样本。超时计入失败并保留在样本里，不能删掉后重算。输出会标明本次是替身还是真实 Embedding。小于验收规模时脚本仍会跑完，但只用 1 次预热和 20 个样本，不能代替验收。真实 Embedding 下单库万级片段的 P95 < 500ms 是手动验收，自动化测试不会执行 `--dataset-size 10000`。阶段 26 起，准备动作对验收规模按每文档 100 个合成片段分组（约 100 份文档达到 10000 片段），小规模冒烟仍是一文档一块；`prepare-search` 输出库 ID、Embedding 模型、维度、文档数与片段数，`search`/`qa` 输出库 ID 与模型标识，便于核对样本与模型选择。
 
 ## 阶段 02 升级与回退
 
@@ -589,6 +589,55 @@ npm --prefix frontend run test
 npm --prefix frontend run build
 PATH="$PWD/.venv/Scripts:$PATH" npm --prefix frontend run e2e -- e2e/phase-25.spec.ts
 ```
+
+## 阶段 26 总体验收与交付
+
+本阶段不新增数据库迁移，数据库版本保持 19。总体验收记录见 [acceptance.md](acceptance.md)，交付清单与签收栏见 [release-checklist.md](release-checklist.md)。本机没有 Docker CLI、真实模型凭证、真实域名证书与获准微信账号；下列真实环境步骤保留为手动验收条件，自动化部分以替身完成并分栏记录。
+
+### 自动验证与 Windows 等价入口
+
+```sh
+./.venv/Scripts/python.exe -m pytest backend/tests/test_release_security.py
+./.venv/Scripts/python.exe -m ruff check backend
+./.venv/Scripts/python.exe -m pytest backend/tests
+npm --prefix frontend run test
+npm --prefix frontend run build
+PATH="$PWD/.venv/Scripts:$PATH" npm --prefix frontend run e2e -- e2e/release.spec.ts
+PATH="$PWD/.venv/Scripts:$PATH" npm --prefix frontend run e2e
+```
+
+`make check` 等价于 ruff + `pytest backend/tests` + `npm --prefix frontend run test`；`make e2e` 等价于 `npm --prefix frontend run e2e`。Windows 无 Make 时执行上述等价命令。`release.spec.ts` 使用独立隔离服务（18746 端口与临时数据目录）执行两次 `python -m app.cli seed`、上传长标题文档、搜索、阅读、讲解、笔记入库、问答、示例题组卷交卷、错题、生成含阅读/练习/复习的路径并打卡、导图生成保存、设置评分验证、主题持久化/对比度/减少动态与四视口（1440/1280/768/390）检查，同时覆盖错误/禁用/空/加载态与公网登录页错误恢复。
+
+### 空卷部署、初始化与运营
+
+1. **本机空卷**：准备空数据目录（独立 `APP_DATA_DIR` 绝对路径），执行 `docker compose -f docker/compose.yaml config --quiet`、`up --build -d`、`ps`；确认仅 `127.0.0.1:8000` 发布且健康检查为 `healthy`。首次启动自动建表、生成本机管理员与 `data/.secret`，打开首页进入三步向导配置模型/首库/导入示例库；`python -m app.cli seed` 仅用于专用演示环境，幂等生成示例库（3 文档）、20 道题和一条固定示例路径。
+2. **公网空卷**：复制 `docker/.env.public.example` 为 `docker/.env.public`，填写 `PUBLIC_HOST`、`PUBLIC_BASE_URL`（https）、`ACME_EMAIL` 与独立 `APP_DATA_DIR`；确认 `config --quiet` 通过，先 `build study-buddy` 与 `run --rm study-buddy python -m app.cli init-admin`（输入管理员口令），再 `up -d --build`。核对仅 Caddy 发布 443/80、`study-buddy` 无主机端口、证书有效且 HTTP 跳转 HTTPS；管理员登录完成首启向导，邀请两名成员并逐库授权。
+3. **持久化与备份计划**：`app.db`、`.secret`、`uploads/`、`rag/`、`skills/`、`backups/`、`exports/`、`imports/`、`logs/`、`wechat/` 均在 `/app/data`。在 `/settings/data` 确认自动备份默认 03:00、保留 7 份、单份上限与磁盘空间检查；记录最近成功备份与恢复前副本。备份凭证不随备份迁移，目标环境在 `/settings` 重新配置模型/联网，在 `/wechat` 重新扫码并启用绑定。
+4. **微信连接运营**：管理员在 `/wechat` 点击连接生成本地二维码，用获准微信账号扫码确认；在「白名单管理」将微信用户 ID 绑定到应用账号与默认库；核对连接状态、最近 50 条脱敏日志、快速模式默认库/推送上限/阈值；过期或 `-14` 后页面提示重扫，重新连接清除旧凭证。成员只能看到中性入口和自己的微信记录，不返回通道健康。
+
+### 全量包迁移与授权恢复
+
+1. 源环境准备好管理员、两名成员、共享库/专属库、笔记/问答/导图/试卷/错题/路径/微信记录后，管理员在 `/settings/data` 执行全量导出，记录文件名与清单摘要；确认包内不含 `.secret`、密钥、会话、日志、`data/wechat` 凭证或备份本身。
+2. 目标空卷启动并登录（公网模式先 `init-admin`），在 `/settings/data` 上传全量包预检，按需选择新建/覆盖/跳过；提交后等待 `verified` 报告。凭证不会迁移，在目标环境重新配置 Embedding/LLM/Rerank/Tavily；若 Embedding 模型或维度不一致，按报告入口或 `/settings` 触发索引重建，重建完成前原索引不可用时保持明确状态。
+3. 在 `/settings/members` 的「导入账号归属」逐个确认或隔离导入账号；新导入库默认不授予成员，管理员按目标环境重新逐库授权（覆盖同名库保留目标库既有授权）。对照原件预览、搜索命中、笔记/问答/导图/成绩/路径与微信记录归属，确认索引与资料一致后签收。
+4. 回退迁移：不要用旧程序直接打开新版数据库。停止写入，保留当前数据目录与 `data/imports/` 未完成目录；使用 `data/exports/pre-import-*.zip` 或验收前整套数据副本在独立目录启动匹配版本，核对管理员、授权与凭证后重新开放入口。
+
+### 故障演练手册
+
+| 演练场景 | 触发与预期可辨认错误 | 恢复步骤 | 自动化证据 |
+| --- | --- | --- | --- |
+| 损坏备份 | 上传篡改/非 ZIP/越界/哈希不符包：预检返回 422 且不泄露内部错误；恢复前校验失败终止且活动数据不变 | 换用上一份通过校验的备份包或 `pre-import`/验收前数据副本；停止服务保留现场 | `test_backup_restore.py::test_preflight_rejects_corrupt_traversal_symlink_hash_and_version`、`test_backup_scheduler.py::test_new_backup_integrity_failure_keeps_previous_restorable_copy` |
+| 索引重建 | 修改库/Embedding 配置后状态「待重建」；点击立即重建或按接口重建，期间旧索引继续可用，完成后再切换；中断/失败保留可用向量并显示失败原因可重试 | 修复模型凭证/磁盘后重试重建；必要时从备份恢复并标记待重建 | `test_libraries.py`、`test_ingestion.py`、`test_qa_stream.py`（模型/阈值变化校准失效）、`test_backup_restore.py::test_incompatible_embedding_marks_imported_index_for_rebuild` |
+| 失效模型 | `/settings` 测试失败返回明确错误不入库；保存非法配置整体不生效，旧有效配置继续服务；问答/入库失败显示原因可重试 | 在 `/settings` 重新填写并测试通过后保存；检查首页/任务错题队列与失败入库重试入口 | `test_settings.py`、`test_qa_stream.py`、`test_release_security.py`（重排异常/缺分降级） |
+| 停止入库 | 上传任务取消后状态与原因可见；停止/重启服务后未完成任务恢复队列；失败任务可单条/批量重试；单库串行且解析并发 2 | 重启服务触发 `recover()`，在库详情重试失败任务或重新上传 | `test_ingestion.py`（取消/重试/并发）、`test_foundation.py`（重启持久化） |
+| 微信过期 | 长轮询/发送返回 `-14` 或会话文件缺失：状态转 `EXPIRED`，页面提示重扫，删除会话文件，Web 问答/历史与授权不受影响 | 在 `/wechat` 点击重新连接生成新二维码，扫码后恢复长轮询；必要时核对白名单与默认库 | `test_wechat_connection.py`、`test_wechat_dispatcher.py`、`test_dashboard.py`（工作台过期状态） |
+| 恢复旧镜像配套快照 | 回退目标版本与旧数据快照匹配时启动成功；混用时启动校验/恢复回退或明确报错，不静默覆盖 | 停止服务→保存当前数据目录→在独立目录放入旧版本整套数据（含 `.secret`）与对应旧版本镜像/提交→核对 `/api/v1/health`、管理员与迁移版本→按验证步骤重新开放入口 | `test_foundation.py`（缺少匹配密钥/持久化）、`test_backup_restore.py`（staged/switched/verified 中断恢复与错配快照回滚） |
+
+### 性能与界面交付核对
+
+- 真实性能：在隔离数据目录与真实模型下执行 `prepare-search → search --dataset-size 10000` 与 `qa`，记录库 ID、模型/维度、机器、网络、冷暖状态、样本量、失败率与 P95/首字；微信在真实账号通道记录首条与发送确认。未达目标或缺少必需实测登记为阻塞，不能用替身输出签收。Tavily 关闭的部署以「联网分支替身验证 + 真实部署常识回退」为证据，启用 Tavily 的环境另行实测。
+- 界面与无障碍：在 1440/1280/768/390 CSS px 检查登录、库/入库、搜索、问答、读者、出题、图谱/导图、主题与设置；核对长标题、表格内部滚动、层级/遮挡、对比度 ≥ 4.5:1、键盘焦点、禁用/加载/空态/失败与减少动态效果。阶段 26 已修复设置页主题 radio 窄屏溢出与 LLM 参数网格问题；截图与最终签收留待手动。
+- 交接：发布前核对 [release-checklist.md](release-checklist.md) 的版本/配置/外部服务/复现命令与签收栏；最终签收通过后再更新计划索引成功条件。
 
 ## 自动验证
 

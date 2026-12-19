@@ -15,6 +15,23 @@ import httpx
 ACCEPTANCE_SIZE = 10000
 LIBRARY_NAME = "性能验收"
 QUERIES = ("主轴", "flex", "布局", "笔记")
+ACCEPTANCE_CHUNKS_PER_DOCUMENT = 100
+
+
+def chunks_per_document(dataset_size):
+    """Keep small smoke runs one chunk per document, group large runs."""
+    return ACCEPTANCE_CHUNKS_PER_DOCUMENT if dataset_size >= 1000 else 1
+
+
+def synthetic_document(number, chunks, chunk_size):
+    """Build text that yields exactly ``chunks`` chunks of ``chunk_size``."""
+    size = max(8, int(chunk_size))
+    core = f"性能样本{number} 主轴 flex 布局笔记"
+    if len(core) + 1 > size:
+        core = f"性能{number} 主轴"
+    body = core * ((size - 1) // len(core) + 1)
+    sentence = body[:size - 1]
+    return ("。".join(sentence for _ in range(chunks)) + "。")
 
 
 def measurement_plan(dataset_size):
@@ -49,26 +66,35 @@ def prepare_search(client, dataset_size):
             raise SystemExit(created.text)
         library = created.json()["data"]
     current = _documents(client, library["id"])
-    indexed = [row for row in current if row["status"] in {"indexed", "indexed_partial"}]
-    missing = dataset_size - len(indexed)
-    for offset in range(max(missing, 0)):
-        number = len(current) + offset
-        text = f"性能样本{number} 主轴 flex 布局笔记。"
+    chunk_size = int(((library.get("active") or {}).get("chunk_size")) or 1000)
+    missing = dataset_size - int(library.get("chunk_count") or 0)
+    per_document = chunks_per_document(dataset_size)
+    number = len(current)
+    while missing > 0:
+        take = min(per_document, missing)
+        text = synthetic_document(number, take, chunk_size)
         response = client.post(
             f"/api/v1/kb/{library['id']}/documents",
             files=[("files", (f"sample-{number}.txt", text.encode(), "text/plain"))],
         )
         if response.status_code != 200 or response.json()["code"] != 0:
             raise SystemExit(response.text)
+        number += 1
+        missing -= take
     deadline = time.monotonic() + max(120, dataset_size)
     while time.monotonic() < deadline:
         rows = _documents(client, library["id"])
-        ready = [row for row in rows if row["status"] in {"indexed", "indexed_partial"}]
         failed = [row for row in rows if row["status"] == "failed"]
         if failed:
             raise SystemExit("入库失败")
         fresh = _library(client)
-        if len(ready) >= dataset_size and fresh and fresh["chunk_count"] >= dataset_size:
+        ready = all(row["status"] in {"indexed", "indexed_partial"} for row in rows)
+        if ready and fresh and fresh["chunk_count"] >= dataset_size:
+            active = fresh.get("active") or {}
+            print(f"library_id: {fresh['id']}")
+            print(f"embedding_model: {active.get('embedding_model') or ''}")
+            print(f"embedding_dimension: {active.get('dimension') or ''}")
+            print(f"documents: {len(rows)}")
             print(f"prepared: {fresh['chunk_count']}")
             return
         time.sleep(0.1)
@@ -128,6 +154,8 @@ def search_baseline(client, dataset_size):
         raise SystemExit("样本量不完整，不能删除超时样本后重算")
     embed_mean = sum(embed_times) / len(embed_times) if embed_times else 0.0
     retrieval_mean = sum(retrieval_times) / len(retrieval_times) if retrieval_times else 0.0
+    print(f"library_id: {library['id']}")
+    print(f"embedding_model: {(library.get('active') or {}).get('embedding_model') or ''}")
     print(f"embedding_mode: {mode}")
     print(f"indexed_chunks: {library['chunk_count']}")
     print(f"p95_ms: {percentile_95(latencies):.3f}")
@@ -202,6 +230,8 @@ def qa_baseline(client, dataset_size):
 
     for index in range(warmup + samples):
         once(QUERIES[index % len(QUERIES)])
+    print(f"library_id: {library['id']}")
+    print(f"embedding_model: {(library.get('active') or {}).get('embedding_model') or ''}")
     print(f"route: {routes[-1]}")
     print(f"connect_ms: {_mean(connect_times[warmup:]):.3f}")
     print(f"prefix_ms: {_mean(prefix_times[warmup:]):.3f}")

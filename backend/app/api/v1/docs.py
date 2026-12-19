@@ -3,6 +3,7 @@ from fastapi.responses import StreamingResponse
 
 from app.api.deps import require_user
 from app.api.v1.settings import ok
+from app.services.access import AccessDenied, AccessStopped
 from app.services.documents import DocumentError
 from app.services.reader import Reader
 
@@ -100,10 +101,16 @@ async def chunks(request: Request, doc_id: str):
 @router.get("/documents/{doc_id}/original")
 async def original(request: Request, doc_id: str):
     actor = await require_user(request)
+    # Validate authorization before the response starts so revoked requests get
+    # the regular 404 JSON error instead of a broken stream.
+    await request.app.state.documents.get_document(actor, doc_id)
 
     async def body():
-        async for chunk in request.app.state.documents.original(actor, doc_id):
-            yield chunk
+        try:
+            async for chunk in request.app.state.documents.original(actor, doc_id):
+                yield chunk
+        except (AccessDenied, AccessStopped):
+            return
 
     return StreamingResponse(body(), media_type="application/octet-stream")
 

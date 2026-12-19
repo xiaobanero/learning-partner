@@ -287,6 +287,7 @@
 **Status:** In Progress
 **需求对应** · M1–M3、D32 与全部横向约束
 **手动验收** · 待确认
+**技术验收** · 2026-12-19 自动化与文档部分通过：后端 374 项、前端单测 90 项、release E2E 3 项与全量 Playwright 76 项（既有 phase-11 抖动隔离通过）通过；`docs/acceptance.md` 与 `docs/release-checklist.md` 已交付。Docker 部署、真实性能、真实 HTTPS 与微信通道实测待手动验收。[记录](phase-26-release-acceptance.md#验收记录)
 
 ## 阶段执行规则
 

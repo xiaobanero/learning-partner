@@ -1,11 +1,15 @@
 import { defineConfig } from '@playwright/test'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const baseURL = 'http://127.0.0.1:18731'
 const data = mkdtempSync(join(tmpdir(), 'study-buddy-e2e-'))
+const releaseData = join(tmpdir(), 'study-buddy-release-e2e')
+// Only the runner clears the shared release data directory; worker processes
+// reuse the directory while the test server is running.
+if (!process.env.TEST_WORKER_INDEX) rmSync(releaseData, { recursive: true, force: true })
 export default defineConfig({
   testDir: './e2e',
   use: { baseURL, screenshot: 'only-on-failure', channel: process.env.PLAYWRIGHT_CHANNEL },
@@ -78,6 +82,11 @@ export default defineConfig({
       command: 'python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18745 --no-access-log',
       env: { APP_DATA_DIR: mkdtempSync(join(tmpdir(), 'study-buddy-explain-')), ACCESS_MODE: 'local', TAVILY_BASE_URL: 'http://127.0.0.1:18732' },
       url: 'http://127.0.0.1:18745/api/v1/health'
+    },
+    {
+      command: 'python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18746 --no-access-log',
+      env: { APP_DATA_DIR: releaseData, ACCESS_MODE: 'local', TAVILY_BASE_URL: 'http://127.0.0.1:18732' },
+      url: 'http://127.0.0.1:18746/api/v1/health'
     },
     {
       command: 'python -m tests.serve_public',

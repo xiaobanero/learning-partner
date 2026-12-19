@@ -184,6 +184,8 @@ async def evidence(state, actor, kb_id, question, history, document_id=None, sco
                             if value is not None:
                                 scores[ids[index]] = (item['relevance_score'],value)
                 reason = ''
+                if not scores:
+                    reason = '重排响应缺少有效相关度分数，改用已校准的向量分'
             except (httpx.HTTPError,ValueError,KeyError,TypeError):
                 reason = '重排服务异常，改用已校准的向量分'
         else:
@@ -207,7 +209,7 @@ async def evidence(state, actor, kb_id, question, history, document_id=None, sco
         context += block.encode('utf-8')[:remaining].decode('utf-8','ignore')
         sources.append({k:row[k] for k in ('document_id','chunk_id','title','page_no','kb_id')}|{'score':score,'raw_score':raw,'excerpt':point_excerpt(row['text'])})
     if sources:
-        return 'kb',sources,context,''
+        return 'kb',sources,context,reason
     results = await web_search(state,question)
     if results:
         sources = [{'title':r.get('title',''),'url':r['url'],'excerpt':point_excerpt(r.get('content'))} for r in results]

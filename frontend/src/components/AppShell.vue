@@ -81,6 +81,7 @@ function toggleRail() {
 async function toggleMenu(open: boolean) {
   menuOpen.value = open
   await nextTick()
+  if (menuOpen.value !== open) return
   ;(open ? closeButton : menuButton).value?.focus()
 }
 function openPalette() {
