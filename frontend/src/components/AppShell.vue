@@ -10,6 +10,7 @@ import { onboardingStatus } from '../api/onboarding'
 import { useAuth } from '../stores/auth'
 import { useTheme } from '../stores/theme'
 import { modelStatus, requestSettings } from '../api/settings'
+import { getWechatStatus } from '../api/wechat'
 import CommandPalette from './CommandPalette.vue'
 import FeatureIcon from './FeatureIcon.vue'
 import LibrarySwitcher from './LibrarySwitcher.vue'
@@ -25,6 +26,14 @@ const router = useRouter()
 const auth = useAuth()
 const theme = useTheme()
 const modeLabel = computed(() => auth.mode === 'public' ? '公网模式' : '本机模式')
+const wechatTitle = computed(() => {
+  if (!auth.isAdmin) return '查看我的微信记录'
+  const labels: Record<string, string> = {
+    CONNECTED: '微信已连接', EXPIRED: '微信会话已过期，请重新扫码', ERROR: '微信连接异常',
+    WAITING: '等待扫码确认', SCANED: '已扫码，等待确认',
+  }
+  return labels[wechatState.value] || '微信未连接'
+})
 const collapsed = ref(false)
 const menuOpen = ref(false)
 const menuButton = ref<HTMLButtonElement>()
@@ -32,6 +41,7 @@ const closeButton = ref<HTMLButtonElement>()
 const railButton = ref<HTMLButtonElement>()
 const content = ref<HTMLElement>()
 const offline = ref(false)
+const wechatState = ref('')
 const waiting = ref(false)
 const paletteOpen = ref(false)
 const paletteQuery = ref('')
@@ -172,6 +182,11 @@ onMounted(async () => {
   if (!offline.value && auth.isAdmin && route.path !== '/settings') {
     void requestSettings().catch(() => undefined)
   }
+  if (auth.isAdmin) {
+    void getWechatStatus().then(snapshot => {
+      wechatState.value = snapshot.state || snapshot.phase || ''
+    }).catch(() => undefined)
+  }
   if (auth.user?.role === 'member') {
     waiting.value = Boolean((await onboardingStatus().catch(() => null))?.waiting)
   }
@@ -208,7 +223,8 @@ watch(() => route.path, async (_, old) => {
       </button>
       <RouterLink v-if="auth.isAdmin" class="status" to="/settings" :class="{ ready:modelStatus.ready }"
                   :title="modelStatus.title">模型</RouterLink>
-      <span class="status" title="待开发 · 阶段 25">微信</span>
+      <RouterLink class="channel-status" :class="{ ready: wechatState === 'CONNECTED', failed: wechatState === 'EXPIRED' || wechatState === 'ERROR' }"
+                  :to="auth.isAdmin ? '/wechat' : '/qa?channel=wechat'" :title="wechatTitle">微信</RouterLink>
       <ThemeSwitcher compact />
     </header>
     <div v-if="menuOpen" class="shade" @click="toggleMenu(false)" />
@@ -239,3 +255,13 @@ watch(() => route.path, async (_, old) => {
                     @close="closePalette" />
   </div>
 </template>
+
+<style scoped>
+.channel-status { display: flex; align-items: center; color: var(--subtle); font-size: 13px; gap: 7px; }
+.channel-status::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong);
+}
+.channel-status.ready::before { background: var(--success); }
+.channel-status.failed::before { background: var(--danger); }
+@media (max-width: 735px) { .channel-status { display: none; } }
+</style>

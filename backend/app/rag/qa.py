@@ -94,20 +94,25 @@ async def generate(state, question, context, mode):
                     yield {'text': text}
 
 
-async def evidence(state, actor, kb_id, question, history, document_id=None, scope=None):
+async def evidence(state, actor, kb_id, question, history, document_id=None, scope=None,
+                   rewrite=True):
     libraries = await _libraries(state,actor,[kb_id])
     snapshot = state.settings.get_model_snapshot(kb_id)
-    messages = [{'role':'system','content':'将问题改写为 JSON 字符串数组，恰好三个查询，包含一个主查询和两个变体。不要回答。'}]
-    for previous in history:
-        messages.extend([{'role':'user','content':previous['question']},{'role':'assistant','content':previous['answer']}])
-    messages.append({'role':'user','content':question})
-    try:
-        queries = json.loads((await completion(state,messages)).strip().strip('`'))
-        if not isinstance(queries,list) or len(queries)!=3 or any(not isinstance(q,str) or not q.strip() for q in queries):
-            raise ValueError()
-        queries = [q[:2000] for q in queries]
-    except (ValueError,KeyError,TypeError):
+    if not rewrite:
+        # WeChat quick mode skips query rewriting to save a model round trip.
         queries = [question]*3
+    else:
+        messages = [{'role':'system','content':'将问题改写为 JSON 字符串数组，恰好三个查询，包含一个主查询和两个变体。不要回答。'}]
+        for previous in history:
+            messages.extend([{'role':'user','content':previous['question']},{'role':'assistant','content':previous['answer']}])
+        messages.append({'role':'user','content':question})
+        try:
+            queries = json.loads((await completion(state,messages)).strip().strip('`'))
+            if not isinstance(queries,list) or len(queries)!=3 or any(not isinstance(q,str) or not q.strip() for q in queries):
+                raise ValueError()
+            queries = [q[:2000] for q in queries]
+        except (ValueError,KeyError,TypeError):
+            queries = [question]*3
     partitions,_ = await _partitions(state,actor,libraries,snapshot.embedding)
     candidates, ranks, raw_scores = {},[],{}
     vectors = await embed_texts(snapshot,queries,state.settings.transport)

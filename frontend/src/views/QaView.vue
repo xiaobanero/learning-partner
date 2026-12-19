@@ -55,6 +55,9 @@ function queryText(name: string) {
 
 qa.question = queryText('q')
 qa.documentId = queryText('document_id')
+const initialChannel = queryText('channel')
+if (initialChannel === 'web' || initialChannel === 'wechat') qa.channel = initialChannel
+else qa.channel = 'all'
 if (queryText('kb_id')) qa.libraryId = queryText('kb_id')
 
 async function loadNotes() {
@@ -99,10 +102,22 @@ async function favoritePoint(key: string, source: QaSource) {
 async function chooseLibrary(id: string) {
   qa.documentId = ''
   savedPoints.value = {}
-  await router.replace({ path: '/qa', query: { kb_id: id, q: qa.question } })
+  const query: Record<string, string> = { kb_id: id, q: qa.question }
+  if (qa.channel !== 'all') query.channel = qa.channel
+  await router.replace({ path: '/qa', query })
   await qa.openLibrary(id, false)
   await loadNotes()
   await showScope()
+}
+
+async function chooseChannel(value: string) {
+  const next = value === 'web' || value === 'wechat' ? value : 'all'
+  await qa.setChannel(next)
+  const query: Record<string, string> = {}
+  if (qa.libraryId) query.kb_id = qa.libraryId
+  if (qa.question.trim()) query.q = qa.question
+  if (next !== 'all') query.channel = next
+  await router.replace({ path: '/qa', query })
 }
 
 function onKey(event: KeyboardEvent) {
@@ -146,10 +161,18 @@ async function excerpt(mode: 'new' | 'append' | 'document', message: QaMessage) 
         </select>
       </label>
       <p class="scope">{{ scopeText }}</p>
+      <label>渠道
+        <select aria-label="渠道" :value="qa.channel" @change="chooseChannel(($event.target as HTMLSelectElement).value)">
+          <option value="all">全部</option>
+          <option value="web">网页</option>
+          <option value="wechat">微信</option>
+        </select>
+      </label>
       <h2>会话</h2>
       <ul>
         <li v-for="item in qa.sessions" :key="item.id">
           <button type="button" :aria-current="item.id === qa.sessionId ? 'true' : undefined" @click="qa.open(item.id)">
+            <span v-if="item.channel === 'wechat'" class="channel-badge">微信</span>
             {{ item.title }}
           </button>
         </li>
@@ -220,6 +243,10 @@ h1 { grid-column: 1 / -1; font-size: 28px; }
   background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
 }
 .sessions h2 { font-size: 14px; margin: 14px 0 8px; }
+.channel-badge {
+  font-size: 11px; color: var(--chip-text); background: var(--chip-bg);
+  border: 1px solid var(--chip-line); border-radius: 999px; padding: 1px 6px; margin-right: 4px;
+}
 .sessions ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
 .sessions button { width: 100%; justify-content: flex-start; overflow-wrap: anywhere; text-align: left; }
 label { display: grid; gap: 6px; color: var(--subtle); font-size: 13px; }

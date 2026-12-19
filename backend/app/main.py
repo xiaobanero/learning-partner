@@ -38,6 +38,7 @@ from .api.v1 import (
     skills,
     stats,
     tags,
+    wechat,
     wrongbook,
 )
 from .core.clock import Clock
@@ -73,6 +74,8 @@ from .services.recycle import Recycle
 from .services.settings import ConfirmationRequired, Settings
 from .services.wrongbook import WrongBook
 from .skills.loader import SkillError, Skills
+from .wechat.bot_service import BotService
+from .wechat.dispatcher import WeChatDispatcher
 
 
 def create_app(static: Path | None = None) -> FastAPI:
@@ -101,6 +104,7 @@ def create_app(static: Path | None = None) -> FastAPI:
                 app.state.libraries = Libraries(data, app.state.settings)
                 app.state.onboarding = Onboarding(data, app.state.settings)
                 app.state.documents = Documents(data, app.state.settings, app.state.access)
+                app.state.wechat = BotService(app.state)
                 app.state.backup = BackupService(app.state)
                 app.state.backup_restore = BackupRestore(app.state)
                 app.state.backup_scheduler = BackupScheduler(app.state)
@@ -125,13 +129,17 @@ def create_app(static: Path | None = None) -> FastAPI:
                 app.state.graph = Graph(app.state)
                 app.state.graph_edits = GraphEdits(app.state)
                 app.state.documents.graph_edits = app.state.graph_edits
+                app.state.wechat_dispatcher = WeChatDispatcher(app.state)
+                app.state.wechat.handler = app.state.wechat_dispatcher.handle
                 await app.state.documents.recover()
                 await app.state.backup_restore.recover()
                 app.state.lifecycle.start()
                 await app.state.backup_scheduler.start()
+                await app.state.wechat.start()
                 try:
                     yield
                 finally:
+                    await app.state.wechat.shutdown()
                     await app.state.backup_scheduler.stop()
                     await app.state.lifecycle.stop()
                     await app.state.documents.stop_workers()
@@ -159,6 +167,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.add_exception_handler(QuizError, quiz_error)
     app.add_exception_handler(PathError, path_error)
     app.add_exception_handler(DashboardError, dashboard_error)
+    app.add_exception_handler(wechat.WeChatError, wechat_error)
     app.add_exception_handler(ConfirmationRequired, settings.confirmation)
     app.add_exception_handler(BackupError, export.failure)
     app.add_exception_handler(RestoreError, export.failure)
@@ -187,6 +196,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.include_router(wrongbook.router)
     app.include_router(paths.router)
     app.include_router(stats.router)
+    app.include_router(wechat.router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):
@@ -272,4 +282,11 @@ async def path_error(request: Request, exc: PathError):
 
 async def dashboard_error(request: Request, exc: DashboardError):
     code = {403: 1004, 404: 2004, 409: 2009, 410: 2010, 422: 1001, 503: 5002}.get(exc.status, 1000)
+    return error(exc.status, code, exc.message)
+
+
+async def wechat_error(request: Request, exc):
+    code = {403: 1004, 404: 2004, 409: 2009, 410: 2010, 422: 1001, 503: 5002}.get(
+        exc.status, 1000
+    )
     return error(exc.status, code, exc.message)

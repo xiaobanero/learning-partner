@@ -24,6 +24,8 @@ export interface QaSession {
   id: string
   title: string
   kb_id: string
+  channel?: string
+  wechat_user?: string | null
   messages: QaMessage[]
 }
 
@@ -56,8 +58,10 @@ async function ok<T>(response: Response): Promise<T> {
   return body.data as T
 }
 
-export async function listSessions(kbId: string) {
-  const response = await fetch('/api/v1/qa/sessions?kb_id=' + encodeURIComponent(kbId), { cache: 'no-store' })
+export async function listSessions(kbId: string, channel?: string) {
+  const query = new URLSearchParams({ kb_id: kbId })
+  if (channel && channel !== 'all') query.set('channel', channel)
+  const response = await fetch('/api/v1/qa/sessions?' + query.toString(), { cache: 'no-store' })
   return ok<QaSession[]>(response)
 }
 

@@ -337,7 +337,7 @@ def test_schema_seventeen_migrates_to_eighteen_without_losing_data(local_data):
             await database.close()
 
     version, kb, tables = asyncio.run(open_and_check())
-    assert version == 18
+    assert version == 19
     assert kb == [("旧库",)]
     assert {
         "backup_job", "restore_job", "restore_kb_map", "restore_account_map", "restore_state",
@@ -923,3 +923,156 @@ def test_switched_interruption_with_mismatched_index_snapshot_rolls_back(local_d
                 "SELECT status FROM restore_job WHERE id=?", (preview["token"],)
             ).fetchone()[0]
             assert status in ("failed", "aborted")
+
+
+def test_full_backup_includes_wechat_records_but_not_credentials_and_disables_bindings(
+    local_data, monkeypatch
+):
+    source_dir = local_data / "source"
+    with local_app(source_dir, monkeypatch) as (_, source):
+        owner = admin_id(source_dir)
+        kb = make_kb(source, "微信迁移库")
+        seed_library(source_dir, kb, owner, marker="SRC")
+        with closing(sqlite3.connect(source_dir / "app.db", timeout=5)) as db:
+            db.execute(
+                """INSERT INTO app_user (id, username, role, enabled, created_at)
+                   VALUES ('source-member','甲','member',1,?)""",
+                (STAMP,),
+            )
+            db.execute(
+                """INSERT INTO wechat_allow
+                   (user_id, app_user_id, default_kb_id, alias, enabled, added_at, last_seen_at)
+                   VALUES ('wx_source_member','source-member',?, '甲微信', 1, ?, ?)""",
+                (kb["id"], STAMP, STAMP),
+            )
+            db.execute(
+                """INSERT INTO wechat_inbound (message_id, user_id, status, received_at, processed_at)
+                   VALUES ('in-1','wx_source_member','done',?,?)""",
+                (STAMP, STAMP),
+            )
+            db.execute(
+                """INSERT INTO qa_session
+                   (id, owner_id, kb_id, title, created_at, updated_at, deleted_at, channel, wechat_user)
+                   VALUES ('wechat-session','source-member',?, '微信会话', ?, ?, NULL, 'wechat',
+                           'wx_source_member')""",
+                (kb["id"], STAMP, STAMP),
+            )
+            db.execute(
+                """INSERT INTO qa_message
+                   (id, session_id, question, answer, mode, created_at)
+                   VALUES ('wechat-message','wechat-session','微信问题','微信回答','kb',?)""",
+                (STAMP,),
+            )
+            db.execute(
+                """INSERT INTO qa_session
+                   (id, owner_id, kb_id, title, created_at, updated_at, deleted_at, channel)
+                   VALUES ('web-session','source-member',?, '网页会话', ?, ?, NULL, 'web')""",
+                (kb["id"], STAMP, STAMP),
+            )
+            db.execute(
+                """INSERT INTO wechat_outbound
+                   (id, user_id, session_id, message_id, seq, total, content, status, error,
+                    created_at, updated_at)
+                   VALUES ('out-1','wx_source_member','wechat-session','in-1',1,2,'第一段',
+                           'confirmed',NULL,?,?)""",
+                (STAMP, STAMP),
+            )
+            db.execute(
+                """INSERT INTO wechat_outbound
+                   (id, user_id, session_id, message_id, seq, total, content, status, error,
+                    created_at, updated_at)
+                   VALUES ('out-2','wx_source_member','wechat-session','in-1',2,2,'等待确认',
+                           'unconfirmed','超时',?,?)""",
+                (STAMP, STAMP),
+            )
+            db.execute(
+                """INSERT INTO wechat_log (direction, user_id, kind, text, created_at)
+                   VALUES ('in','wx_source_member','inbound','微信日志',?)""",
+                (STAMP,),
+            )
+            db.commit()
+        # Runtime channel credentials live outside the database and must never be packaged.
+        wechat_dir = source_dir / "wechat"
+        wechat_dir.mkdir(parents=True, exist_ok=True)
+        (wechat_dir / "ilink_session.json").write_text(json.dumps({
+            "bot_token": "SECRET-ILINK-TOKEN", "base_url": "https://ilink.secret",
+            "bot_id": "bot-secret", "user_id": "u-secret", "saved_at": STAMP,
+        }), encoding="utf8")
+        (wechat_dir / "cursor.json").write_text(
+            json.dumps({"get_updates_buf": "cursor-secret"}), encoding="utf8"
+        )
+        package, _ = export_bytes(source)
+
+    raw = zipfile.ZipFile(io.BytesIO(package))
+    manifest = json.loads(raw.read("manifest.json"))
+    names = raw.namelist()
+    assert not any("wechat" in name.lower() for name in names)
+    assert b"SECRET-ILINK-TOKEN" not in b"".join(raw.read(name) for name in names)
+    assert b"cursor-secret" not in b"".join(raw.read(name) for name in names)
+    assert manifest["counts"]["wechat_allow"] == 1
+    assert manifest["counts"]["wechat_inbound"] == 1
+    assert manifest["counts"]["wechat_outbound"] == 2
+    assert manifest["counts"]["wechat_log"] == 1
+    clean = sqlite3.connect(":memory:")
+    clean.deserialize(raw.read("app.db"))
+    assert clean.execute("SELECT enabled FROM wechat_allow").fetchone()[0] == 1
+    assert clean.execute("SELECT channel FROM qa_session WHERE id='wechat-session'").fetchone()[0] == "wechat"
+    clean.close()
+
+    target_dir = local_data / "target"
+    with local_app(target_dir, monkeypatch) as (_, target):
+        existing = make_kb(target, "目标已有库")
+        seed_library(target_dir, existing, admin_id(target_dir), marker="TGT")
+        target_wechat = target_dir / "wechat"
+        target_wechat.mkdir(parents=True, exist_ok=True)
+        (target_wechat / "ilink_session.json").write_text(json.dumps({
+            "bot_token": "TARGET-OWN-TOKEN", "base_url": "https://target.bot",
+            "bot_id": "target-bot", "user_id": "target-user", "saved_at": STAMP,
+        }), encoding="utf8")
+        preview = preflight(target, package)
+        assert preview.status_code == 200, preview.text
+        result = commit(target, preview.json()["data"]["token"], mode="new")
+        assert result.status_code == 200, result.text
+        job = result.json()["data"]
+        assert job["status"] == "verified", job
+        new_kb_id = job["report"]["imported_libraries"][0]["target_kb_id"]
+        with closing(sqlite3.connect(target_dir / "app.db", timeout=5)) as db:
+            db.row_factory = sqlite3.Row
+            allow_rows = db.execute("SELECT * FROM wechat_allow").fetchall()
+            assert len(allow_rows) == 1
+            allow = allow_rows[0]
+            assert allow["user_id"] == "wx_source_member"
+            assert allow["enabled"] == 0  # restored bindings are disabled until re-enabled
+            assert allow["default_kb_id"] == new_kb_id
+            assert allow["app_user_id"] != "source-member"
+            mapped_user = db.execute(
+                "SELECT id, username, enabled FROM app_user WHERE id=?",
+                (allow["app_user_id"],),
+            ).fetchone()
+            assert mapped_user is not None and mapped_user["username"] == "甲"
+            assert mapped_user["enabled"] == 0
+            session = db.execute(
+                "SELECT id, owner_id, kb_id, channel, wechat_user FROM qa_session WHERE channel='wechat'"
+            ).fetchone()
+            assert session is not None and session["kb_id"] == new_kb_id
+            assert session["owner_id"] == mapped_user["id"]
+            assert session["wechat_user"] == "wx_source_member"
+            assert session["id"] != "wechat-session"
+            web_session = db.execute(
+                "SELECT channel FROM qa_session WHERE channel='web'"
+            ).fetchone()
+            assert web_session is not None and web_session["channel"] == "web"
+            outbound = db.execute(
+                "SELECT session_id, status FROM wechat_outbound ORDER BY seq"
+            ).fetchall()
+            assert len(outbound) == 2
+            assert all(row["session_id"] == session["id"] for row in outbound)
+            assert [row["status"] for row in outbound] == ["confirmed", "unconfirmed"]
+            assert db.execute("SELECT count(*) FROM wechat_inbound").fetchone()[0] == 1
+            assert db.execute("SELECT count(*) FROM wechat_log").fetchone()[0] >= 1
+        # Target keeps its own channel credential file; source credentials are not reused.
+        target_session = json.loads(
+            (target_wechat / "ilink_session.json").read_text(encoding="utf8")
+        )
+        assert target_session["bot_token"] == "TARGET-OWN-TOKEN"
+        assert b"SECRET-ILINK-TOKEN" not in (target_dir / "app.db").read_bytes()

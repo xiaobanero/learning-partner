@@ -23,6 +23,7 @@ export const useQa = defineStore('qa', () => {
   const error = ref('')
   const activeMessage = ref('')
   const documentId = ref('')
+  const channel = ref<'all' | 'web' | 'wechat'>('all')
 
   function apply(event: string, data: Record<string, unknown>, index: number) {
     const current = messages.value[index]
@@ -48,7 +49,16 @@ export const useQa = defineStore('qa', () => {
       sessions.value = []
       return
     }
-    sessions.value = await listSessions(libraryId.value)
+    sessions.value = await listSessions(libraryId.value, channel.value === 'all' ? undefined : channel.value)
+  }
+
+  async function setChannel(value: 'all' | 'web' | 'wechat') {
+    channel.value = value
+    await refreshList()
+    if (sessionId.value && !sessions.value.some(item => item.id === sessionId.value)) {
+      sessionId.value = ''
+      messages.value = []
+    }
   }
 
   async function open(id: string) {
@@ -147,7 +157,7 @@ export const useQa = defineStore('qa', () => {
   }
 
   return {
-    libraryId, documentId, sessions, sessionId, messages, question, streaming, error,
-    openLibrary, open, send, stop, retry, excerpt,
+    libraryId, documentId, sessions, sessionId, messages, question, streaming, error, channel,
+    openLibrary, open, setChannel, send, stop, retry, excerpt,
   }
 })

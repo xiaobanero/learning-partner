@@ -104,12 +104,27 @@ class QA:
         kb_id = body.get('kb_id')
         await self.state.access.require_library(actor, kb_id)
         sid, stamp = uuid4().hex, timestamp()
-        await self.write('INSERT INTO qa_session VALUES (?,?,?,?,?,?,NULL)', (sid, actor.id, kb_id, '新会话', stamp, stamp))
+        await self.write(
+            "INSERT INTO qa_session (id,owner_id,kb_id,title,created_at,updated_at,deleted_at,channel) VALUES (?,?,?,?,?,?,NULL,'web')",
+            (sid, actor.id, kb_id, '新会话', stamp, stamp),
+        )
         return await self.detail(actor, sid)
 
-    async def listing(self, actor, kb_id):
+    async def listing(self, actor, kb_id, channel=None):
         await self.state.access.require_library(actor, kb_id)
-        return await self.rows('SELECT * FROM qa_session WHERE owner_id=? AND kb_id=? AND deleted_at IS NULL ORDER BY updated_at DESC', (actor.id,kb_id))
+        if channel not in (None, 'web', 'wechat'):
+            raise NoteError(422, '渠道无效')
+        if channel is None:
+            return await self.rows('SELECT * FROM qa_session WHERE owner_id=? AND kb_id=? AND deleted_at IS NULL ORDER BY updated_at DESC, rowid DESC', (actor.id,kb_id))
+        return await self.rows('SELECT * FROM qa_session WHERE owner_id=? AND kb_id=? AND channel=? AND deleted_at IS NULL ORDER BY updated_at DESC, rowid DESC', (actor.id,kb_id,channel))
+
+    async def create_channel_session(self, owner_id, kb_id, channel='wechat', wechat_user=None, title='新会话'):
+        sid, stamp = uuid4().hex, timestamp()
+        await self.write(
+            'INSERT INTO qa_session (id,owner_id,kb_id,title,created_at,updated_at,deleted_at,channel,wechat_user) VALUES (?,?,?,?,?,?,NULL,?,?)',
+            (sid, owner_id, kb_id, title, stamp, stamp, channel, wechat_user),
+        )
+        return sid
 
     async def detail(self, actor, sid):
         session = await self.owned(actor, sid)

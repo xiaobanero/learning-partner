@@ -686,9 +686,9 @@ def test_dashboard_reports_real_backup_success_and_failure(client, monkeypatch):
     assert data["features"]["backup"]["label"] == "尚未备份"
     assert data["features"]["backup"]["href"] == "/settings/data"
     assert data["features"]["backup"]["last_backup_at"] is None
-    assert data["features"]["wechat"] == {
-        "state": "pending", "label": "待开发 · 阶段 25"
-    }
+    assert data["features"]["wechat"]["state"] == "unconfigured"
+    assert data["features"]["wechat"]["label"] == "微信未连接"
+    assert data["features"]["wechat"]["href"] == "/wechat"
 
     done = wait_job(client, run_manual_api(client).json()["data"]["id"])
     assert done["status"] == "done"

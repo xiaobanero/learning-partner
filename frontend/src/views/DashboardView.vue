@@ -317,8 +317,16 @@ watch(
               </div>
               <p class="feature-row">
                 <span>微信</span>
-                <span class="feature-state">{{ features.wechat.label }}</span>
+                <span class="feature-state" :class="features.wechat.state">{{ features.wechat.label }}</span>
               </p>
+              <div v-if="features.wechat.state === 'failed'" class="backup-failure">
+                <p v-if="features.wechat.last_error" class="backup-error">{{ features.wechat.last_error }}</p>
+                <RouterLink :to="features.wechat.href || '/wechat'" class="failure-link">查看微信连接</RouterLink>
+              </div>
+              <div v-else-if="features.wechat.href" class="feature-row backup-ok">
+                <span class="meta">{{ features.wechat.connected ? '连接正常' : '' }}</span>
+                <RouterLink :to="features.wechat.href">{{ auth.isAdmin ? '微信设置' : '查看微信记录' }}</RouterLink>
+              </div>
             </section>
           </div>
         </div>

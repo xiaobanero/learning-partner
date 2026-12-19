@@ -277,6 +277,7 @@
 **Status:** In Progress
 **需求对应** · F-15
 **手动验收** · 待确认
+**技术验收** · 2026-12-19 后端 365 项、前端单测 90 项、Playwright 73 项自动检查通过（使用模拟通道）。真实微信账号扫码与实测时延待手动验收。[记录](phase-25-wechat.md#验收记录)
 
 ### Phase 26: 总体验收与交付收尾
 **File:** [phase-26-release-acceptance.md](phase-26-release-acceptance.md)

@@ -37,6 +37,8 @@ export interface DashboardFeatureStatus {
   state: string
   label: string
   href?: string
+  connected?: boolean
+  phase?: string
   last_backup_at?: string | null
   last_status?: string | null
   last_error?: string | null

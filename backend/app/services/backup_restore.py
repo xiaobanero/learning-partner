@@ -43,6 +43,7 @@ USER_COLUMNS = {
     "note": ("owner_id",),
     "note_attachment": ("owner_id",),
     "qa_session": ("owner_id",),
+    "wechat_allow": ("app_user_id",),
     "question": ("owner_id",),
     "explanation": ("owner_id",),
     "mindmap": ("owner_id",),
@@ -64,6 +65,7 @@ REF_LINK_COLUMNS = {
     "chunk": {("document_id", "document")},
     "document_tag": {("document_id", "document")},
     "qa_message": {("session_id", "qa_session")},
+    "wechat_outbound": {("session_id", "qa_session")},
     "folder": {("parent_id", "folder")},
     "exam_source": {("exam_id", "exam")},
     "exam_question": {("exam_id", "exam"), ("question_id", "question")},
@@ -923,6 +925,12 @@ class BackupRestore:
             if bad:
                 bad_sessions.add(row["id"])
                 quarantine("qa_session")
+        bad_allow = set()
+        for row in data.get("wechat_allow", []):
+            _, bad = mapped_user(row.get("app_user_id"))
+            if bad:
+                bad_allow.add(row["user_id"])
+                quarantine("wechat_allow")
         bad_questions = set()
         for row in data["question"]:
             _, bad = mapped_user(row.get("owner_id"))
@@ -1002,6 +1010,8 @@ class BackupRestore:
                 rows = [row for row in rows if row["id"] not in bad_sessions]
             elif table == "qa_message":
                 rows = [row for row in rows if row["session_id"] not in bad_sessions]
+            elif table == "wechat_allow":
+                rows = [row for row in rows if row["user_id"] not in bad_allow]
             elif table == "question":
                 rows = [row for row in rows if row["id"] not in bad_questions]
             elif table == "explanation":
@@ -1076,6 +1086,11 @@ class BackupRestore:
                     row["id"] = id_maps[table][original_id]
                 if "kb_id" in row and row["kb_id"] in kb_map:
                     row["kb_id"] = kb_map[row["kb_id"]]
+                if table == "wechat_allow":
+                    default_kb = row.get("default_kb_id")
+                    row["default_kb_id"] = kb_map.get(default_kb) if default_kb else None
+                    # Imported bindings stay disabled until an admin re-enables them.
+                    row["enabled"] = 0
                 for user_col in USER_COLUMNS.get(table, ()):
                     value = row.get(user_col)
                     if value is not None:
@@ -1331,6 +1346,16 @@ class BackupRestore:
                 ]
             elif table in {"path_stage", "path_task", "path_checkin"}:
                 result[table] = [row for row in rows if row.get("path_id") not in path_ids]
+            elif table == "wechat_allow":
+                result[table] = [
+                    ({**row, "default_kb_id": None}
+                     if row.get("default_kb_id") in skip_ids else row)
+                    for row in rows
+                ]
+            elif table == "wechat_outbound":
+                result[table] = [
+                    row for row in rows if row.get("session_id") not in qa_ids
+                ]
             else:
                 result[table] = list(rows)
         return result
@@ -1509,9 +1534,14 @@ class BackupRestore:
                     cols = [col for col in main_cols if col in imp_cols]
                     if not cols:
                         continue
+                    if table == "wechat_log":
+                        cols = [col for col in cols if col != "id"]
+                        if not cols:
+                            continue
                     quoted = ",".join(f'"{col}"' for col in cols)
+                    verb = "INSERT OR IGNORE" if table.startswith("wechat_") else "INSERT"
                     conn.execute(
-                        f'INSERT INTO main."{table}" ({quoted}) SELECT {quoted} FROM imp."{table}"'
+                        f'{verb} INTO main."{table}" ({quoted}) SELECT {quoted} FROM imp."{table}"'
                     )
                 conn.execute(
                     "INSERT OR REPLACE INTO restore_state (key, value) VALUES ('committed_snapshot', ?)",
@@ -1577,6 +1607,7 @@ class BackupRestore:
         delete("DELETE FROM note_attachment WHERE note_id IN ({ids})", note_ids)
         conn.execute("DELETE FROM note_attachment WHERE kb_id=?", (kb_id,))
         delete("DELETE FROM qa_message WHERE session_id IN ({ids})", qa_ids)
+        delete("DELETE FROM wechat_outbound WHERE session_id IN ({ids})", qa_ids)
         delete("DELETE FROM exam_source WHERE exam_id IN ({ids})", exam_ids)
         delete("DELETE FROM exam_question WHERE exam_id IN ({ids})", exam_ids)
         delete("DELETE FROM attempt_answer WHERE attempt_id IN ({ids})", attempt_ids)

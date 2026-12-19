@@ -27,6 +27,10 @@ EXPORT_TABLES = (
     "note_attachment",
     "qa_session",
     "qa_message",
+    "wechat_allow",
+    "wechat_inbound",
+    "wechat_outbound",
+    "wechat_log",
     "question",
     "folder",
     "document_tag",
@@ -63,6 +67,7 @@ SENSITIVE_TABLES = (
     "restore_kb_map",
     "restore_account_map",
     "restore_state",
+    "wechat_state",
 )
 FORBIDDEN_MIGRATION_SETTING_KEYS = {"settings"}
 
@@ -138,6 +143,15 @@ def collect_allowed(source_conn, exported_kbs, full=True):
     data["qa_message"] = [
         row for row in raw["qa_message"] if row["session_id"] in session_ids
     ]
+    # WeChat records follow the exported scope. Credentials live outside the
+    # database and are never included; the state/cursor table stays runtime-local.
+    data["wechat_allow"] = list(raw["wechat_allow"]) if full else []
+    data["wechat_inbound"] = list(raw["wechat_inbound"]) if full else []
+    data["wechat_outbound"] = [
+        row for row in raw["wechat_outbound"]
+        if full or row.get("session_id") in session_ids
+    ]
+    data["wechat_log"] = list(raw["wechat_log"]) if full else []
 
     questions = [row for row in raw["question"] if row["kb_id"] in exported]
     data["question"] = questions

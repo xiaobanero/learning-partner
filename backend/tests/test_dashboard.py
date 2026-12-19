@@ -133,8 +133,9 @@ def test_empty_library_no_plan_and_placeholder_feature_status(client):
     assert empty["features"]["backup"]["state"] == "unconfigured"
     assert empty["features"]["backup"]["label"] == "尚未备份"
     assert empty["features"]["backup"]["href"] == "/settings/data"
-    assert empty["features"]["wechat"]["state"] == "pending"
-    assert empty["features"]["wechat"]["label"] == "待开发 · 阶段 25"
+    assert empty["features"]["wechat"]["state"] == "unconfigured"
+    assert empty["features"]["wechat"]["label"] == "微信未连接"
+    assert empty["features"]["wechat"]["href"] == "/wechat"
     assert "service" in empty
 
     kb = h.library(opened, "空库")

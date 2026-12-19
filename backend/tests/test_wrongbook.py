@@ -167,7 +167,7 @@ def test_schema_fifteen_migrates_to_wrongbook_preserving_phase18_counts(local_da
             await database.close()
 
     version, wrong, question_columns, tables, review_columns = asyncio.run(migrated())
-    assert version == 18
+    assert version == 19
     assert wrong == [(3, 1, "active", "2026-12-01T00:00:00Z", None)]
     assert "tags" in question_columns
     assert "wrong_book_review" in tables

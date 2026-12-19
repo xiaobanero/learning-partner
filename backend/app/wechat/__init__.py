@@ -1,0 +1,1 @@
+"""WeChat (iLink) bot integration."""

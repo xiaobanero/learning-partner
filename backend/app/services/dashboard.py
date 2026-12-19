@@ -14,8 +14,13 @@ RECENT_LIMIT = 5
 WRONG_LIMIT = 5
 FAILED_LIMIT = 5
 BLOCK_ERROR = "该区块暂时不可用，请稍后重试"
-FEATURES = {
-    "wechat": {"state": "pending", "label": "待开发 · 阶段 25"},
+WECHAT_STATES = {
+    "IDLE": ("unconfigured", "微信未连接"),
+    "WAITING": ("running", "等待扫码"),
+    "SCANED": ("running", "已扫码，等待确认"),
+    "CONNECTED": ("success", "微信已连接"),
+    "EXPIRED": ("failed", "微信会话已过期，请重新扫码"),
+    "ERROR": ("failed", "微信连接异常"),
 }
 
 
@@ -299,6 +304,39 @@ class Dashboard:
             "failed_ingestions": {"count": total_rows[0]["n"], "items": failed_items},
         }
 
+    async def _wechat_feature(self, actor):
+        if actor.role != "admin":
+            # Members never receive channel health or credential details.
+            return {
+                "state": "available",
+                "label": "微信助手",
+                "href": "/qa?channel=wechat",
+            }
+        try:
+            snapshot = self.state.wechat.snapshot()
+        except Exception:  # noqa: BLE001 - status failure never blocks dashboard
+            return {
+                "state": "unavailable",
+                "label": "微信状态暂不可用",
+                "href": "/wechat",
+                "connected": False,
+                "phase": "ERROR",
+                "last_error": None,
+                "last_heartbeat": None,
+            }
+        phase = snapshot.get("state") or snapshot.get("phase") or "IDLE"
+        state_name, label = WECHAT_STATES.get(phase, ("failed", "微信连接异常"))
+        return {
+            "state": state_name,
+            "label": label,
+            "href": "/wechat",
+            "connected": phase == "CONNECTED",
+            "phase": phase,
+            "last_error": snapshot.get("last_error") or None,
+            "last_heartbeat": snapshot.get("last_heartbeat"),
+            "has_qr": bool(snapshot.get("has_qr")),
+        }
+
     async def _backup_feature(self):
         try:
             return await self.state.backup_scheduler.feature_status()
@@ -362,9 +400,10 @@ class Dashboard:
             else:
                 state = "ok"
 
-        features = {"backup": await self._backup_feature(), **{
-            name: dict(value) for name, value in FEATURES.items()
-        }}
+        features = {
+            "backup": await self._backup_feature(),
+            "wechat": await self._wechat_feature(actor),
+        }
         payload = {
             "state": state,
             "timezone": zone_name,

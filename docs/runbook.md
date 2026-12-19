@@ -537,6 +537,59 @@ npm --prefix frontend run build
 PATH="$PWD/.venv/Scripts:$PATH" npm --prefix frontend run e2e -- e2e/phase-24.spec.ts
 ```
 
+## 阶段 25 微信助手
+
+本阶段新增迁移 `0019_wechat.sql`，数据库版本升至 19：`qa_session` 增加 `channel`（默认 `web`）与 `wechat_user`，并新增 `wechat_allow`（白名单与绑定应用账号）、`wechat_inbound`（入站消息去重）、`wechat_outbound`（分段发送与确认状态）、`wechat_log`（最近 50 条脱敏日志）和 `wechat_state`（持久化游标与待核对答案等运行状态）。现有 Web 会话默认 `channel='web'`，行为保持不变。升级前停止服务并保留整个 `data/`（含 `.secret`）。
+
+### iLink 协议与连接状态
+
+- 协议基地址默认 `https://ilinkai.weixin.qq.com`，前缀 `/ilink/bot/`，请求体 `base_info.channel_version=2.0.0`；接口：`get_bot_qrcode?bot_type=3`、`get_qrcode_status?qrcode=...`、`getupdates`、`sendmessage`。请求头包含 `AuthorizationType: ilink_bot_token`、登录后的 `Authorization: Bearer <bot_token>` 以及每次随机生成的 `X-WECHAT-UIN`（base64 数字）。协议字段集中在 `backend/app/wechat/ilink_client.py`，可一行调整版本常量。
+- 登录状态机：`IDLE → WAITING → SCANED → CONNECTED`，异常时为 `EXPIRED` 或 `ERROR`。扫码状态轮询与消息长轮询是两个独立 asyncio 任务，每个循环持有自己的停止事件；已有健康循环不重复启动。扫码状态请求超时 30 秒，消息长轮询超时 40 秒，发送超时 15 秒；临时网络错误按退避重试，不丢弃凭证。
+- 扫码确认后将会话写入受控目录 `data/wechat/ilink_session.json`（`bot_token / base_url / bot_id / user_id / saved_at`，目录权限 0700、文件 0600）。服务重启从该文件恢复为 `CONNECTED` 并直接进入长轮询，**启动时不主动发请求验活**；长轮询或发送返回 `-14` 时转为 `EXPIRED` 并删除会话文件。断开连接同样删除会话文件；重新扫码会清空旧凭证。
+- 防自激：跳过 `message_type==2` 的 Bot 消息与自己 `client_id` 前缀（`echo-`）的回送消息。入站消息按 `message_id` 写入 `wechat_inbound` 持久化去重，游标在本批消息处理完成后才持久化，重复投递或重启重放不会重复回复。发送超时或网络错误时保留 `unconfirmed` 待核状态，**不会无条件重发**；`failed` 与 `confirmed` 分段均保留供诊断。
+- 凭证只在服务端使用：状态快照、日志和接口响应不返回 token、二维码内容或 `context_token`；日志写入前按 token、`Bearer`、`context_token` 等模式脱敏。通道异常不会阻塞 Web API 或数据库访问。
+
+### 白名单、指令与分段
+
+- 白名单由管理员维护（`wechat_allow`）：微信用户 ID、绑定应用账号、备注、默认库、启用开关。**不会自动绑定第一个发信人**。未加入白名单、绑定被停用或绑定账号已停用的消息统一回复 `未授权。你的 ID：{user_id}，请让管理员把该 ID 加入白名单`，记录日志但不调用模型、不新建会话。
+- 每条入站消息和每个即将发送的分段都会重新核对绑定账号启用状态与该库授权。默认库被撤权时提示 `#库` 选择其他已授权库；回答生成期间若账号或库授权被撤销，后续分段立即停止发送，网页其他库仍可正常使用。
+- 指令路由（`backend/app/wechat/dispatcher.py`）：`#搜 关键词`（当前库前 5 条标题与片段）、`#题 5 单选 难度3`（调用 `builtin.quiz` 出题，推送题干与选项并折叠答案，回复 `答案` 揭示）、`#规划`（当前路径今日任务摘要）、`#库 名称`（从已授权库切换默认库并新建会话）、`#记录`（最近 10 条本人微信会话）、`#记录 N`（摘要各截断 300 字）、`#导出` / `#导出 N`（按设置时区与来源生成 Markdown 文本，超长按 6.11 规则切分并在每条前标注 `(i/N)`）、`#帮助`。文件级导出不实现，回复 `完整导出请在网页端：问答 › 记录 › 导出`。
+- 普通文本走微信快速问答：跳过 Query 改写（不发起改写请求）、显式关闭思考（请求体 `enable_thinking=false`，DeepSeek 使用等价 `thinking.disabled`）并压低 temperature、`stream=true` 流式生成；句末（`。！？!?`）/换行或累计达到阈值（默认 120 字）即切分成段发送，最多 8 条；超出后第 8 条截断合并并以 `（内容较长，请在网页端查看完整回答）` 结尾，完整回答补 `（完）`。快速模式参数与默认库在 `/wechat` 或 `GET/PUT /api/v1/wechat/settings` 配置。
+- 每用户内存锁串行处理，同一用户连发按序排队；全局并发信号量 3。完整回答保存在 `qa_session(channel='wechat')` 与 `qa_message` 中，网页 `/qa` 可按渠道筛选（全部/网页/微信）并受同一账号与库授权约束，即使推送正文被截断，网页仍可查看完整结果与导出。
+
+### 页面、工作台与记录归属
+
+- `/wechat`（仅管理员）：连接状态徽标、本地渲染二维码 PNG（`GET /api/v1/wechat/qr.png` 离线生成，不依赖外网或外部二维码服务）、重新连接/断开、白名单表格维护、默认知识库、推送上限与单条阈值、最近 50 条脱敏日志，以及跳转 `/qa?channel=wechat` 的记录入口。成员打开该页只看到「仅管理员可管理微信连接」，调用 `status/allow/messages/settings` 等接口返回 403。
+- 工作台「功能状态」显示真实微信状态（未连接/等待扫码/已连接/会话过期/连接异常），失败或过期时显示原因与 `/wechat` 入口；成员只看到中性的微信助手入口，不包含通道健康信息。顶栏微信状态点显示管理员连接状态并链接到 `/wechat`。
+- 微信记录随阶段 23 全量包与阶段 24 自动备份导出和恢复：包含 `qa_session/qa_message` 的渠道字段、`wechat_allow`、`wechat_inbound`、`wechat_outbound`、`wechat_log`，并重映射应用账号、知识库与会话 ID。`data/wechat/` 下的登录凭证、二维码内容与游标不进入任何备份包（`wechat_state` 被排除）。恢复到目标端后，导入的白名单绑定一律置为停用（`enabled=0`），目标端保留自己的 `ilink_session.json`，不会复用源凭证或自动启用绑定，需管理员重新配置和重新启用。
+
+| 请求 | 用法 |
+| --- | --- |
+| `POST /api/v1/wechat/login` · `POST /api/v1/wechat/logout` | 管理员获取登录二维码并开始扫码轮询 / 断开并清除会话凭证。 |
+| `GET /api/v1/wechat/status` · `GET /api/v1/wechat/qr.png` | 管理员读取连接状态快照 / 获取当前登录二维码 PNG（过期或无码返回 404）。 |
+| `GET /api/v1/wechat/messages` | 管理员读取最近 50 条脱敏消息日志。 |
+| `GET /api/v1/wechat/allow` · `POST /api/v1/wechat/allow` · `PATCH /api/v1/wechat/allow/{user_id}` · `DELETE /api/v1/wechat/allow/{user_id}` | 白名单列表、新增、修改（绑定账号/默认库/备注/启停）与删除。 |
+| `GET /api/v1/wechat/settings` · `PUT /api/v1/wechat/settings` | 默认库、推送上限（1–8）、单条阈值（20–1000 字）。 |
+| `GET /api/v1/wechat/records` · `GET /api/v1/wechat/records/{session_id}/export?fmt=md` | 当前账号有权的微信会话列表与 Markdown 文本导出（网页 `/qa` 同样按渠道筛选）。 |
+
+### 测试替身边界与真实账号手动验收
+
+- 自动化测试使用 `httpx.MockTransport` 模拟 iLink 协议（`get_bot_qrcode / get_qrcode_status / getupdates / sendmessage`）与模型提供方，以及模拟发送通道；只验证状态机、超时重试、单任务守卫、去重与游标顺序、授权复核、分段规则、脱敏与备份恢复等时序/业务规则，无法替代真实微信端可见时延。`frontend/e2e/phase-25.spec.ts` 拦截 API 验证页面交互，不发起真实微信请求。
+- 真实账号验收准备：独立 `APP_DATA_DIR`、获准微信测试账号、支持关闭思考的 LLM、合成资料；绑定两个权限不同的应用账号与一个未绑定身份。记录消息 ID、从收到消息到首条发送确认及手机微信端可见时间，首条应在 2 秒内并按顺序到达；普通长回答验证最多 8 条与「请在网页端查看完整回答」提示；截图与日志遮盖凭证、活动二维码和 `context_token`。
+- 手动步骤：在 `/wechat` 扫码连接并绑定普通成员账号，分别发送问答与 `#搜/#库/#题/#规划/#记录/#导出/#帮助`，核对来源、私有记录、`答案` 揭示与首条时延；重启服务、短时断网后复测恢复；模拟会话过期（或等待 `-14`）确认页面提示重扫；撤销某库授权确认微信后续分段停止而网页仍可用；用未绑定身份与停用绑定账号确认拒绝提示且无模型调用/会话新增；在 1440px 与 768px、亮暗主题检查徽标、二维码加载/过期、白名单启停与最近日志。
+- 备份恢复演练：源环境准备微信白名单、微信会话/消息与日志，全量导出并核对包内不含 `data/wechat/ilink_session.json`、token 与游标；在独立目标目录恢复，确认微信记录与渠道保留、账号和库 ID 已重映射、导入绑定为停用状态且目标端原有登录会话未被覆盖，重新配置凭证并重新绑定/启用后再验收。回退：在 `/wechat` 断开连接或停止服务，删除/替换受控 `data/wechat/` 凭证文件并切回上一个健康通道配置后重新扫码；Web 问答、历史与授权数据不受影响。回退旧版本时保留版本 19 数据目录并用升级前副本与旧代码另行启动，不要让旧程序直接打开新版本数据库。
+
+### 自动验证命令
+
+```sh
+./.venv/Scripts/python.exe -m pytest backend/tests/test_wechat_connection.py backend/tests/test_wechat_dispatcher.py backend/tests/test_backup_restore.py
+./.venv/Scripts/python.exe -m ruff check backend
+./.venv/Scripts/python.exe -m pytest backend/tests
+npm --prefix frontend run test
+npm --prefix frontend run build
+PATH="$PWD/.venv/Scripts:$PATH" npm --prefix frontend run e2e -- e2e/phase-25.spec.ts
+```
+
 ## 自动验证
 
 

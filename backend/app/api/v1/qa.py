@@ -27,7 +27,7 @@ async def calibrate(request: Request):
 @router.get('/sessions')
 async def listing(request: Request):
     actor = await require_user(request)
-    return ok(await request.app.state.qa.listing(actor,request.query_params.get('kb_id')))
+    return ok(await request.app.state.qa.listing(actor,request.query_params.get('kb_id'),request.query_params.get('channel') or None))
 
 
 @router.post('/sessions')

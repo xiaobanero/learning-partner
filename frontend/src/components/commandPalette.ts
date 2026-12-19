@@ -2,7 +2,7 @@ import { features } from '../router/features'
 
 export const DEBOUNCE_MS = 300
 
-const MEMBER_HIDDEN = new Set(['系统设置', '成员管理', '首启向导', '技能管理', '数据管理'])
+const MEMBER_HIDDEN = new Set(['系统设置', '成员管理', '首启向导', '技能管理', '数据管理', '微信助手'])
 const AUTH_PATHS = new Set(['/login', '/invite', '/password-reset'])
 
 export interface PageCommand {
