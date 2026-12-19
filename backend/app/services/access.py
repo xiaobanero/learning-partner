@@ -238,6 +238,134 @@ class Access:
                 }
                 for item in filter_member_records(rows, member_id, kb_id, "mindmaps")
             ]
+        if record_type is None or record_type == "paths":
+            from app.agents.pathplan import render_path_markdown
+
+            fetched = await self.db.conn.execute_fetchall(
+                """SELECT id, kb_id, kb_ids, goal, level, owner_id, daily_minutes,
+                          start_date, target_date, timezone, review_enabled, review_note,
+                          created_at
+                   FROM learning_path WHERE owner_id=? ORDER BY created_at, rowid""",
+                (member_id,),
+            )
+            rows = []
+            for item in fetched:
+                path_id, primary_kb, kb_ids_raw, goal, level, owner_id, daily_minutes, \
+                    start_date, target_date, tz, review_enabled, review_note, created_at = item
+                try:
+                    kb_ids = json.loads(kb_ids_raw or "[]")
+                except (TypeError, ValueError):
+                    kb_ids = []
+                if not isinstance(kb_ids, list) or not kb_ids:
+                    kb_ids = [primary_kb]
+                if kb_id and kb_id not in kb_ids and kb_id != primary_kb:
+                    continue
+                stages_raw = await self.db.conn.execute_fetchall(
+                    """SELECT id, seq, title, objective, est_minutes, start_date, end_date,
+                              status
+                       FROM path_stage WHERE path_id=? ORDER BY seq, rowid""",
+                    (path_id,),
+                )
+                tasks_raw = await self.db.conn.execute_fetchall(
+                    """SELECT id, stage_id, seq, title, task_type, ref_doc_ids,
+                              ref_question_ids, question_count, est_minutes, status,
+                              due_date, completed_at
+                       FROM path_task WHERE path_id=? ORDER BY rowid""",
+                    (path_id,),
+                )
+                grouped = {}
+                for task in tasks_raw:
+                    (task_id, stage_id, seq, title, task_type, ref_docs, ref_questions,
+                     question_count, est_minutes, status, due_date, completed_at) = task
+                    try:
+                        chapters = json.loads(ref_docs or "[]")
+                    except (TypeError, ValueError):
+                        chapters = []
+                    try:
+                        question_ids = json.loads(ref_questions or "[]")
+                    except (TypeError, ValueError):
+                        question_ids = []
+                    grouped.setdefault(stage_id, []).append({
+                        "id": task_id,
+                        "seq": seq,
+                        "title": title,
+                        "task_type": task_type,
+                        "chapters": [
+                            {
+                                "document_id": chapter.get("document_id"),
+                                "title": chapter.get("title") or "",
+                                "section": chapter.get("section") or "",
+                            }
+                            for chapter in chapters if isinstance(chapter, dict)
+                        ],
+                        "questions": [
+                            {"question_id": qid, "stem": ""}
+                            for qid in question_ids if isinstance(qid, str)
+                        ],
+                        "question_count": question_count or 0,
+                        "est_minutes": est_minutes,
+                        "status": status,
+                        "due_date": due_date,
+                        "completed_at": completed_at,
+                    })
+                stages = []
+                total = 0
+                done = 0
+                resolved = 0
+                for stage in stages_raw:
+                    (stage_id, seq, title, objective, est_minutes, stage_start, stage_end,
+                     status) = stage
+                    tasks = grouped.get(stage_id, [])
+                    total += len(tasks)
+                    done += sum(1 for task in tasks if task["status"] == "done")
+                    resolved += sum(
+                        1 for task in tasks if task["status"] in ("done", "skipped")
+                    )
+                    stages.append({
+                        "seq": seq,
+                        "title": title,
+                        "objective": objective or "",
+                        "est_minutes": est_minutes,
+                        "start_date": stage_start,
+                        "end_date": stage_end,
+                        "status": status,
+                        "tasks": tasks,
+                    })
+                content = render_path_markdown({
+                    "goal": goal,
+                    "level": level,
+                    "kb_id": primary_kb,
+                    "daily_minutes": daily_minutes,
+                    "start_date": start_date,
+                    "target_date": target_date,
+                    "timezone": tz,
+                    "review_enabled": bool(review_enabled),
+                    "review_note": review_note or "",
+                    "progress": {
+                        "total": total,
+                        "done": done,
+                        "resolved": resolved,
+                        "percent": round(resolved / total * 100) if total else 0,
+                    },
+                }, stages)
+                rows.append({
+                    "type": "paths", "owner_id": owner_id, "kb_id": primary_kb,
+                    "id": path_id, "title": goal, "goal": goal, "kb_ids": kb_ids,
+                    "level": level, "daily_minutes": daily_minutes,
+                    "start_date": start_date, "target_date": target_date,
+                    "created_at": created_at, "content": content,
+                })
+            payload["paths"] = [
+                {
+                    "id": item["id"], "title": item["title"], "goal": item["goal"],
+                    "kb_id": item["kb_id"], "kb_ids": item["kb_ids"], "level": item["level"],
+                    "daily_minutes": item["daily_minutes"], "start_date": item["start_date"],
+                    "target_date": item["target_date"], "created_at": item["created_at"],
+                    "content": item["content"],
+                }
+                for item in rows
+                if item["owner_id"] == member_id
+            ]
         if record_type is None or record_type == "practice":
             exams = await self.db.conn.execute_fetchall(
                 """SELECT id, title, kb_id, include_explanation, owner_id FROM exam

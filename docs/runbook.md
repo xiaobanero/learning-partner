@@ -339,6 +339,42 @@ npm --prefix frontend run test -- src/components/MindmapTree.test.ts
 PATH="$PWD/.venv/Scripts:$PATH" npm --prefix frontend run e2e -- e2e/phase-20.spec.ts
 ```
 
+## 阶段 21 学习路径与排程
+
+正式数据升级前先停写并备份 `data/`，数据库与 `.secret` 必须配套。阶段 21 的迁移为 `0017_paths.sql`，新增 `learning_path`、`path_stage`、`path_task`、`path_checkin` 表，首次启动后数据库版本为 17。旧程序不能直接打开版本 17 数据库；回退须停止新程序，另选目录用整套版本 16 数据及阶段 20 程序启动，保留版本 17 目录供核对。关闭自动重排只影响后续「重新排程」操作，已有任务、日期和完成状态继续可查看与导出。
+
+从左侧「学习路径」或访问 [路径页](http://127.0.0.1:8000/paths) 填写学习目标、关联知识库、当前水平（入门/有基础/进阶）、每日分钟数、起止日期，并明确是否联动错题本。开始日期不能早于配置时区的今天，计划周期不超过 366 天；预算不足以排下全部任务时返回 422 并提示时间预算不足。生成走 `builtin.pathplan`（启用导入覆盖版时记录实际技能 id、版本与来源），输出按严格 JSON 校验阶段、任务类型和时长，校验失败重试一次且不落库。
+
+排程规则：
+
+- 阅读任务按资料标题与章节顺序分配，每项最多覆盖 2 个章节；练习任务关联章节并按每日分钟数折算题量，从同库题库优先抽取对应章节题目。
+- 每天总时长不超过每日分钟数。开启错题联动时每天预留 20% 时间给复习，从拥有者的活跃错题按错次数降序、最近答错升序取 Top N，平摊到剩余计划日；已掌握、已剔除或不在关联库的错题不会排入。
+- 关闭联动时不插入复习任务；开启但暂无活跃错题时给出可读空状态，不生成虚假复习任务。
+- 固定时钟与时区设置共同决定「今天」和计划日：例如 UTC 18:00 在 `Asia/Shanghai` 已属次日。打卡的连续天数和今日任务均按配置时区计算。
+
+在路径页查看进度环（同时提供文字摘要）、阶段条、今日任务、连续打卡与今日分钟数。完成、跳过、延期会写入打卡记录，同一天重复打卡不增加连签；打卡和重新排程都要携带计划修订号，修订号过期返回 409 且不会覆盖已完成任务。重新排程只调整未开始的 `todo` 任务，已完成或已跳过任务的日期、完成时间与时长保持不变；超前完成时后续错题复习会前移到更早日期。延期默认顺延一天，也可提交 `to_date`，新日期需晚于当前日期且不晚于计划结束日期。
+
+「导出 Markdown」下载带日期、任务状态、关联章节阅读链接、练习与错题本入口及题号的清单。阅读任务跳转 `/reader/{document_id}`，练习跳转 `/quiz?kb_id=`，复习跳转 `/wrongbook?kb_id=`；资料被删除、题目失效或来源授权变动后，页面显示「目标不可用」且不再提供跳转链接。
+
+路径仅拥有者可见；管理员在成员管理的只读记录（`GET /api/v1/members/{id}/records?type=paths`）中可核对成员的计划日期、目标与导出内容。撤销某库授权后成员的路径列表、详情、打卡、重排与导出均返回 404 且不泄露标题，后台记录保留；重新授权后按原归属恢复。`python -m app.cli seed` 在示例库、20 道演示题之外幂等创建固定示例路径，重复运行保留一个示例库、20 题与一条路径。
+
+| 请求 | 用法 |
+| --- | --- |
+| `GET /api/v1/paths` | 列出本人且关联库仍可访问的学习路径。 |
+| `POST /api/v1/paths` | 提交 `goal`、`kb_ids`、`level`、`daily_minutes`、`start_date`、`end_date`、`review_enabled` 生成计划。 |
+| `GET /api/v1/paths/{id}` | 读取阶段、任务、进度、连签、今日任务与目标可用性。 |
+| `POST /api/v1/paths/{id}/checkin` | 提交 `task_id`、`action`（`done`/`skip`/`postpone`）、`revision`，可选 `duration_s` 或 `to_date`。 |
+| `POST /api/v1/paths/{id}/reschedule` | 提交 `revision`，从未开始任务起重排并前移可提前的复习。 |
+| `GET /api/v1/paths/{id}/export` | 下载 Markdown 清单。 |
+
+### 自动验证命令
+
+```sh
+python -m pytest backend/tests/test_paths.py
+npm --prefix frontend run test -- src/views/PathsView.test.ts
+PATH="$PWD/.venv/Scripts:$PATH" npm --prefix frontend run e2e -- e2e/phase-21.spec.ts
+```
+
 ## 自动验证
 
 

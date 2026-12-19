@@ -67,6 +67,12 @@ test('question bank and wrongbook routes are delivered in this phase', () => {
   }
 })
 
+test('paths route is delivered in this phase', () => {
+  const paths = features.find(item => item.path === '/paths')
+  expect(paths?.ready).toBe(true)
+  expect(paths?.title).toBe('学习路径')
+})
+
 test('each planned route maps to one feature and delivery phase', () => {
   const entries = Object.entries(plan)
   expect(features.length).toBeGreaterThanOrEqual(entries.length)

@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException
 
 from .agents.explain import ExplainError
 from .agents.mindmap import MindmapError
+from .agents.pathplan import PathError
 from .agents.quiz import QuizError
 from .api.csrf import CsrfGuard
 from .api.deps import resolve
@@ -25,6 +26,7 @@ from .api.v1 import (
     mindmap,
     notes,
     panel,
+    paths,
     qa,
     quiz,
     recycle,
@@ -57,6 +59,7 @@ from .services.mindmaps import Mindmaps
 from .services.notes import NoteError, Notes
 from .services.onboarding import Onboarding
 from .services.organization import Organization, OrganizationError
+from .services.paths import Paths
 from .services.qa import QA
 from .services.question_bank import QuestionBank
 from .services.recycle import Recycle
@@ -105,6 +108,7 @@ def create_app(static: Path | None = None) -> FastAPI:
                 app.state.grading = Grading(app.state)
                 app.state.bank = QuestionBank(app.state)
                 app.state.wrongbook = WrongBook(app.state)
+                app.state.paths = Paths(app.state)
                 app.state.explain = Explain(app.state)
                 app.state.mindmaps = Mindmaps(app.state)
                 app.state.graph = Graph(app.state)
@@ -139,6 +143,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.add_exception_handler(ExplainError, explain_error)
     app.add_exception_handler(MindmapError, mindmap_error)
     app.add_exception_handler(QuizError, quiz_error)
+    app.add_exception_handler(PathError, path_error)
     app.add_exception_handler(ConfirmationRequired, settings.confirmation)
     app.include_router(auth.router)
     app.include_router(members.router)
@@ -161,6 +166,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.include_router(quiz.router)
     app.include_router(bank.router)
     app.include_router(wrongbook.router)
+    app.include_router(paths.router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):
@@ -235,5 +241,10 @@ async def mindmap_error(request: Request, exc: MindmapError):
 
 
 async def quiz_error(request: Request, exc: QuizError):
+    code = {403: 1004, 404: 2004, 409: 2009, 410: 2010, 422: 1001, 503: 5002}.get(exc.status, 1000)
+    return error(exc.status, code, exc.message)
+
+
+async def path_error(request: Request, exc: PathError):
     code = {403: 1004, 404: 2004, 409: 2009, 410: 2010, 422: 1001, 503: 5002}.get(exc.status, 1000)
     return error(exc.status, code, exc.message)

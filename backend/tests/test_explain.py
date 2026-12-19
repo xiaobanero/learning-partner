@@ -265,7 +265,7 @@ def test_schema_eleven_migrates_to_explanation_without_recreating_tables(local_d
             await database.close()
 
     version, document, folder, tag, skill, lock, columns = asyncio.run(migrated())
-    assert version == 16
+    assert version == 17
     migration = (migrations / "0012_explain.sql").read_text(encoding="utf8")
     assert document == [("旧讲义.txt", "folder-explain")]
     assert folder == [("第一章",)]

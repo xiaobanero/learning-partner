@@ -19,7 +19,7 @@ test('members only see ready pages their role can open', () => {
   const member = pageCommands('member').map(item => item.title)
   expect(member).toEqual([
     '知识搜索', '知识问答', '深度讲解', '知识库', '我的笔记', '知识图谱', '思维导图', '自测出题',
-    '个人题库', '错题本', '回收站',
+    '个人题库', '错题本', '学习路径', '回收站',
   ])
   const admin = pageCommands('admin').map(item => item.title)
   expect(admin).toContain('系统设置')

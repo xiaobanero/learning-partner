@@ -128,7 +128,7 @@ def test_fresh_database_has_access_tables(local_data, static):
     with TestClient(create_app(static)):
         pass
     with closing(sqlite3.connect(local_data / "app.db")) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (16,)
+        assert db.execute("PRAGMA user_version").fetchone() == (17,)
         names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         columns = {row[1] for row in db.execute("PRAGMA table_info(access_event)")}
         note_columns = {row[1] for row in db.execute("PRAGMA table_info(note)")}
@@ -138,7 +138,7 @@ def test_fresh_database_has_access_tables(local_data, static):
     } <= names
     assert {"note", "note_attachment"} <= names
     assert {"qa_session", "qa_message"} <= names
-    assert names.isdisjoint({"learning_path"})
+    assert {"learning_path", "path_stage", "path_task", "path_checkin"} <= names
     assert {
         "draft_md", "draft_version", "published_document_id", "published_content_hash",
         "parent_document_id",
@@ -172,7 +172,7 @@ def test_public_boots_after_init_and_refuses_silent_rotation(monkeypatch, local_
         assert health.json() == {"code": 0, "message": "ok", "data": {}}
         logs = (local_data / "logs" / "app.log").read_text(encoding="utf8")
         assert any(
-            json.loads(line).get("schema") == 16 and json.loads(line).get("mode") == "public"
+            json.loads(line).get("schema") == 17 and json.loads(line).get("mode") == "public"
             for line in logs.splitlines()
         )
 

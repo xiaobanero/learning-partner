@@ -66,6 +66,9 @@ async def seed():
                 raise CliError("需要恰好一个管理员")
             actor = Actor(*rows[0])
             await Onboarding(data, settings).import_sample(actor, extended=True)
+            from app.services.paths import ensure_sample_path
+
+            await ensure_sample_path(db, settings, actor)
         finally:
             for handler in logger.handlers[:]:
                 logger.removeHandler(handler)

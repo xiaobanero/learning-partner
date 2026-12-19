@@ -159,7 +159,7 @@ def test_schema_thirteen_migrates_to_mindmap_without_recreating_tables(local_dat
             await database.close()
 
     version, document, columns = asyncio.run(migrated())
-    assert version == 16
+    assert version == 17
     assert document == [("旧讲义.md", 0)]
     assert {
         "id", "kb_id", "title", "owner_id", "mode", "source_refs", "tree_json",

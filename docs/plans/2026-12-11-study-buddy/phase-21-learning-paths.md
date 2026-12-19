@@ -16,24 +16,26 @@
 
 ### 21.1 实现路径生成和复习调度
 
-**Files:** `backend/app/db/migrations/0016_paths.sql`、`backend/app/agents/pathplan.py`、`backend/app/api/v1/members.py`、`backend/app/services/paths.py`、`backend/app/api/v1/paths.py`、`backend/tests/test_paths.py`
+**Files:** `backend/app/db/migrations/0017_paths.sql`、`backend/app/agents/pathplan.py`、`backend/app/api/v1/members.py`、`backend/app/services/paths.py`、`backend/app/api/v1/paths.py`、`backend/tests/test_paths.py`
 
-- [ ] 按 §6.9 校验目标、水平、时间预算及起止日期。用 `builtin.pathplan` 检验阶段任务，读资料每次最多两个章节、练习与章节关联、每天预留 20% 给可用错题。测试预算不足、没有错题、无权资料和可控日期。
-- [ ] 完成、跳过、延期写入持久记录。重排以尚未开始任务为范围，完成状态与时长保留，超前完成时前移后续复习。个人路径只读自己的库，下载 Markdown 标注日期与引用。
-- [ ] 用固定时钟核对计划日期、每日总时长和 20% 复习预算。无可用错题时给出可读的空状态。并发提交打卡或重排时先校验计划修订号，保持已完成任务不可被旧请求覆盖。
-- [ ] 明确开启或关闭错题联动。开启时从 active 按错次取 Top N 平摊到剩余天，按配置时区计算计划日。关闭时不插入复习，空错题不生成虚假任务。章节、题目或授权变动时重新校验目标再跳转。
+**迁移编号说明** · 阶段 19 已使用 `0016_wrongbook.sql`，现有数据库版本为 16。学习路径表使用 `0017_paths.sql` 升至版本 17，避免覆盖已签收迁移。
+
+- [x] 按 §6.9 校验目标、水平、时间预算及起止日期。用 `builtin.pathplan` 检验阶段任务，读资料每次最多两个章节、练习与章节关联、每天预留 20% 给可用错题。测试预算不足、没有错题、无权资料和可控日期。
+- [x] 完成、跳过、延期写入持久记录。重排以尚未开始任务为范围，完成状态与时长保留，超前完成时前移后续复习。个人路径只读自己的库，下载 Markdown 标注日期与引用。
+- [x] 用固定时钟核对计划日期、每日总时长和 20% 复习预算。无可用错题时给出可读的空状态。并发提交打卡或重排时先校验计划修订号，保持已完成任务不可被旧请求覆盖。
+- [x] 明确开启或关闭错题联动。开启时从 active 按错次取 Top N 平摊到剩余天，按配置时区计算计划日。关闭时不插入复习，空错题不生成虚假任务。章节、题目或授权变动时重新校验目标再跳转。
 
 ### 21.2 交付路径页和种子任务
 
 **Files:** `frontend/src/views/PathsView.vue`、`frontend/src/components/PathStage.vue`、`frontend/src/components/TodayTasks.vue`、`backend/app/cli.py`、`frontend/e2e/phase-21.spec.ts`
 
-- [ ] 页面呈现目标、阶段条、进度环、今日任务、连签、重排与 Markdown 下载。读任务跳阅读器，练习和复习跳对应入口。撤权后保留日期记录，仅管理员在管理界面可核对。
-- [ ] seed 增加固定的一条学习路径，连同现有演示库、题库形成完整手动演示数据。工作台阶段复用 TodayTasks。
+- [x] 页面呈现目标、阶段条、进度环、今日任务、连签、重排与 Markdown 下载。读任务跳阅读器，练习和复习跳对应入口。撤权后保留日期记录，仅管理员在管理界面可核对。
+- [x] seed 增加固定的一条学习路径，连同现有演示库、题库形成完整手动演示数据。工作台阶段复用 TodayTasks。
 
 ## 自动验证
 
-- [ ] `python -m pytest backend/tests/test_paths.py`。预期三类任务、时间约束、重排与权限通过。
-- [ ] `npm --prefix frontend run e2e -- e2e/phase-21.spec.ts`。预期生成、打卡、延期、重排和下载通过。
+- [x] `python -m pytest backend/tests/test_paths.py`。预期三类任务、时间约束、重排与权限通过。
+- [x] `npm --prefix frontend run e2e -- e2e/phase-21.spec.ts`。预期生成、打卡、延期、重排和下载通过。
 
 本阶段结束时，再执行[索引中的公共回归命令](study-buddy.md#公共验证命令)。
 
@@ -54,8 +56,12 @@
 
 ## Phase Completion Checklist
 
-- [ ] 21.1、21.2 逐项留存失败与通过证据或约定的替代检查。定向测试和[公共回归](study-buddy.md#公共验证命令)通过。
+- [x] 21.1、21.2 逐项留存失败与通过证据或约定的替代检查。定向测试和[公共回归](study-buddy.md#公共验证命令)通过。
 - [ ] 复现本页操作与异常路径，核对回退方式，记录实际环境、版本、证据和[联动项](study-buddy.md#跨阶段联动验收)。
 - [ ] 用户手动确认通过后，按[签收规则](study-buddy.md#执行和手动确认)同步本页和索引。
 
-**验收记录** · 尚未验收。执行时按[记录格式](study-buddy.md#验收环境与记录)追加，保留失败和复测历史。
+## 验收记录
+
+| 日期与验收人 | 应用版本与环境 | 角色、样本和步骤编号 | 预期与实测 | 证据位置 | 结论与复测 |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-19，开发复核 | Windows 10；项目虚拟环境 Python 3.12.13；Node 24.16.0；Playwright 使用本地替身模型。基线 `7165b75`。迁移 0017 新增 `learning_path`、`path_stage`、`path_task`、`path_checkin`，数据库版本为 17，日志 schema 同步升至 17 | 21.1、21.2 自动测试。阶段任务与预算校验、读任务最多两章节、练习题量折算、20% 复习预算与错题 Top N、关闭联动与空错题、导入覆盖技能版本、打卡/跳过/延期/连签、修订号冲突、重排保留已完成并前移复习、固定时区日期、Markdown 导出、题目/资料失效与撤权恢复、成员只读记录、seed 幂等路径 | 路径定向测试 25 项通过；Ruff 通过；后端共 307 项通过；前端单测 27 文件 86 项通过；前端构建通过；阶段 21 Playwright 2 项通过；全量 Playwright 56 项通过（主智能体复跑首轮 phase-11 命令面板焦点断言偶发超时，隔离复跑 3 项通过，与既有已知抖动一致）。新页面沿用 `theme.css` 颜色角色，1440/768 与暗色适配由 E2E 覆盖 | 本机命令输出与 `frontend/e2e/phase-21.spec.ts` | 自动检查通过。真实环境两周目标生成 read/practice/review、完成与延期后重排对照、已完成保持原日期结果、跳转资料/练习/复习链接、导出 Markdown、1440/768 阶段条/进度环文字摘要/长任务/日期筛选、开关联动与空错题、跨日重复打卡、连续两次 seed 保留一个示例库/20 题/一条路径留待手动验收。阶段 22 工作台复用 TodayTasks；静态资源需重新执行 `npm --prefix frontend run build` |
