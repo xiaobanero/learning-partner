@@ -217,15 +217,15 @@ async function excerpt(mode: 'new' | 'append' | 'document', message: QaMessage) 
 h1 { grid-column: 1 / -1; font-size: 28px; }
 .sessions, .conversation, article, textarea, select, button, a { min-width: 0; max-width: 100%; }
 .sessions, article {
-  background: white; border: 1px solid var(--line); border-radius: 12px; padding: 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
 }
 .sessions h2 { font-size: 14px; margin: 14px 0 8px; }
 .sessions ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
 .sessions button { width: 100%; justify-content: flex-start; overflow-wrap: anywhere; text-align: left; }
 label { display: grid; gap: 6px; color: var(--subtle); font-size: 13px; }
 select, textarea {
-  width: 100%; border: 1px solid #cbd6e6; border-radius: 8px; padding: 8px 12px;
-  font: inherit; font-size: 14px; color: #162745; background: white;
+  width: 100%; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 12px;
+  font: inherit; font-size: 14px; color: var(--text); background: var(--surface);
 }
 textarea { resize: vertical; }
 .turn + .turn { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
@@ -235,7 +235,7 @@ h2 { font-size: 16px; margin-bottom: 8px; overflow-wrap: anywhere; }
 .actions, .exports { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .exports a { color: var(--action); }
 form { display: grid; gap: 10px; margin-top: 16px; }
-button[type=submit] { background: var(--action); color: white; padding: 8px 16px; border-radius: 8px; }
+button[type=submit] { background: var(--action); color: var(--on-action); padding: 8px 16px; border-radius: 8px; }
 @media (max-width: 1023px) {
   .qa-page { grid-template-columns: minmax(0, 1fr); }
 }

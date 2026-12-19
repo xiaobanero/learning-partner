@@ -32,8 +32,8 @@ function finish(confirmed:boolean) {
 </template>
 
 <style scoped>
-h2 svg { color: #b86a0b; }
-.scope { max-height: 120px; overflow-y:auto; padding: 10px; background: #f4f7fd; border-radius: 8px; }
+h2 svg { color: var(--warning); }
+.scope { max-height: 120px; overflow-y:auto; padding: 10px; background: var(--surface-muted); border-radius: 8px; }
 .check { display: flex; align-items: center; gap: 6px; font-size: 14px; margin-top: 16px; }
 input { accent-color: var(--action); width: 16px; height: 16px; margin:0; }
 </style>

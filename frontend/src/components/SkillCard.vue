@@ -40,17 +40,17 @@ const emit = defineEmits<{
 
 <style scoped>
 .skill-card {
-  background: white; border: 1px solid var(--line); border-radius: 12px; padding: 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
   display: grid; gap: 8px; min-width: 0;
 }
 .skill-card header, .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .skill-card h2 { font-size: 16px; margin-right: auto; }
 .badge {
-  border: 1px solid #cfdeff; background: #edf3ff; color: #345eab;
+  border: 1px solid var(--chip-line); background: var(--action-soft); color: var(--chip-text);
   border-radius: 999px; padding: 2px 8px; font-size: 12px;
 }
 .skill-card p { margin: 0; color: var(--subtle); line-height: 1.6; overflow-wrap: anywhere; }
-.meta { color: #162745; font-weight: 600; }
+.meta { color: var(--text); font-weight: 600; }
 button[role="switch"] { border: 1px solid var(--line); min-width: 42px; justify-content: center; }
-button[role="switch"][aria-checked="true"] { background: #e7f7f1; color: #0f7a4a; }
+button[role="switch"][aria-checked="true"] { background: var(--success-bg); color: var(--success); }
 </style>

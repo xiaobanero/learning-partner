@@ -586,11 +586,11 @@ watch(kbId, () => {
 .mindmap-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 16px 0; }
 .mindmap-tools label { display: grid; gap: 4px; font-size: 13px; color: var(--subtle); min-width: 120px; }
 .mindmap-tools input, .mindmap-tools select, .kb-dialog input {
-  padding: 8px 10px; border: 1px solid #bfc8d7; border-radius: 6px; font: inherit; color: inherit;
-  background: #fff; max-width: 100%;
+  padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 6px; font: inherit; color: inherit;
+  background: var(--surface); max-width: 100%;
 }
 .mindmap-tools button, .saved-maps button, .source-panel button {
-  border: 1px solid #bfc8d7; background: #fff; border-radius: 7px; padding: 8px 12px; cursor: pointer;
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 8px 12px; cursor: pointer;
   color: inherit;
 }
 .mindmap-tools button:disabled { opacity: .55; cursor: default; }
@@ -599,9 +599,9 @@ watch(kbId, () => {
 .doc-picker label { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .map-meta { color: var(--subtle); font-size: 13px; margin: 8px 0; }
 .mindmap-layout { display: flex; gap: 16px; align-items: flex-start; min-width: 0; }
-.mindmap-main { flex: 1; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.mindmap-main { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
 .source-panel {
-  width: 320px; flex: 0 0 320px; background: #fff; border: 1px solid var(--line);
+  width: 320px; flex: 0 0 320px; background: var(--surface); border: 1px solid var(--line);
   border-radius: 10px; padding: 14px; display: grid; gap: 8px; min-width: 0; overflow-wrap: anywhere;
 }
 .source-panel h2, .saved-maps h2 { font-size: 16px; margin: 0; }
@@ -615,8 +615,8 @@ watch(kbId, () => {
 .kb-dialog label { display: grid; gap: 6px; margin: 12px 0; font-size: 14px; }
 .kb-dialog label.check { display: flex; align-items: center; gap: 6px; }
 .kb-dialog footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
-.kb-dialog button { border: 1px solid #bfc8d7; background: #fff; border-radius: 7px; padding: 8px 12px; cursor: pointer; }
-.confirm-text { background: #fff7e6; border: 1px solid #ffd591; border-radius: 8px; padding: 10px; }
+.kb-dialog button { border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 8px 12px; cursor: pointer; }
+.confirm-text { background: var(--warning-bg); border: 1px solid var(--warning-line); border-radius: 8px; padding: 10px; }
 @media (max-width: 900px) {
   .mindmap-page { padding: 16px; }
   .mindmap-layout { display: block; }

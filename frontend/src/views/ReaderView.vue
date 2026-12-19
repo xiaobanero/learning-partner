@@ -421,10 +421,10 @@ watch(panel, value => {
 h1 { font-size: 22px; overflow-wrap: anywhere; }
 .reader-bar p, .where { color: var(--subtle); font-size: 13px; }
 .reader-actions a, .notes a { color: var(--action); }
-.text-pane { display: flex; flex-direction: column; min-width: 0; height: 100%; background: white; border: 1px solid var(--line); border-radius: 12px; }
+.text-pane { display: flex; flex-direction: column; min-width: 0; height: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .text-pane.fullscreen { position: fixed; inset: 12px; z-index: 30; height: auto; }
 .pager { padding: 10px 14px; border-bottom: 1px solid var(--line); }
-.pager input { width: 5em; border: 1px solid #cbd6e6; border-radius: 8px; padding: 4px 8px; }
+.pager input { width: 5em; border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 8px; }
 .text-scroll { overflow: auto; min-height: 240px; max-height: calc(100vh - 240px); flex: 1; padding: 8px 16px 20px; }
 .block { margin: 12px 0; scroll-margin: 16px; }
 .block-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
@@ -434,13 +434,13 @@ h1 { font-size: 22px; overflow-wrap: anywhere; }
 .notes li, .chat form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .answer { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 .hint { color: var(--subtle); font-size: 13px; }
-textarea { width: 100%; border: 1px solid #cbd6e6; border-radius: 8px; padding: 8px; font: inherit; }
-button[type=submit] { background: var(--action); color: white; border-radius: 8px; padding: 8px 14px; }
+textarea { width: 100%; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px; font: inherit; }
+button[type=submit] { background: var(--action); color: var(--on-action); border-radius: 8px; padding: 8px 14px; }
 @keyframes reader-locate {
-  0%, 70% { background: #ffe8a3; }
+  0%, 70% { background: var(--mark-bg); }
   100% { background: transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .block.located { animation: none; background: #fff4cc; outline: 2px solid #b7791f; }
+  .block.located { animation: none; background: var(--mark-bg); outline: 2px solid var(--warning); }
 }
 </style>

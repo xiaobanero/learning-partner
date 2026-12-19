@@ -214,18 +214,18 @@ function confirmSubmit() {
 .exam-player { display: grid; gap: 14px; min-width: 0; }
 .player-head {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
-  background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px;
 }
 .player-head .hint { margin-left: 8px; color: var(--subtle); font-size: 13px; }
 .timer { font-variant-numeric: tabular-nums; font-weight: 600; }
 .player-head label { margin-left: auto; color: var(--subtle); font-size: 13px; }
 .player-head select {
-  margin-left: 6px; padding: 5px 8px; border: 1px solid #bfc8d7; border-radius: 6px;
+  margin-left: 6px; padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 6px;
 }
 .player-layout { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 16px; align-items: start; }
 .questions { display: grid; gap: 12px; min-width: 0; }
 .question {
-  background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px;
   display: grid; gap: 8px; min-width: 0;
 }
 .question h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
@@ -234,30 +234,30 @@ function confirmSubmit() {
 .choices label { display: flex; gap: 6px; align-items: center; font-size: 14px; overflow-wrap: anywhere; }
 .text-answer { display: grid; gap: 6px; font-size: 13px; color: var(--subtle); }
 .text-answer input, .text-answer textarea {
-  width: 100%; border: 1px solid #bfc8d7; border-radius: 8px; padding: 8px 10px;
-  font: inherit; color: #162745; background: #fff;
+  width: 100%; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px;
+  font: inherit; color: var(--text); background: var(--surface);
 }
 .text-answer textarea { resize: vertical; }
 .nav { display: flex; gap: 8px; }
 .answer-card {
-  background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
   display: grid; gap: 10px; align-content: start; min-width: 0; position: sticky; top: 12px;
 }
 .answer-card h2 { margin: 0; font-size: 15px; }
 .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .grid button {
-  border: 1px solid #bfc8d7; background: #fff; border-radius: 7px; padding: 5px 0; cursor: pointer;
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 5px 0; cursor: pointer;
   color: inherit;
 }
-.grid button.answered { background: #e7f7f1; border-color: #8fd3b7; }
-.grid button.unanswered { border-color: #f0a6a0; color: #b42318; }
+.grid button.answered { background: var(--success-bg); border-color: var(--success); }
+.grid button.unanswered { border-color: var(--danger-line); color: var(--danger); }
 .grid button.current { outline: 2px solid var(--action); }
-.warn { margin: 0; color: #b42318; font-size: 13px; }
-.submit { background: var(--action, #2563eb); color: #fff; border: none; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.warn { margin: 0; color: var(--danger); font-size: 13px; }
+.submit { background: var(--action, var(--focus)); color: var(--on-action); border: none; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
 .submit:disabled { opacity: .6; cursor: default; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
-.row button:not(.submit) { border: 1px solid #bfc8d7; background: #fff; border-radius: 7px; padding: 7px 10px; cursor: pointer; }
-.confirm { border: 1px solid #ffd591; background: #fff7e6; border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
+.row button:not(.submit) { border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 7px 10px; cursor: pointer; }
+.confirm { border: 1px solid var(--warning-line); background: var(--warning-bg); border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
 .confirm p { margin: 0; font-size: 13px; }
 @media (max-width: 900px) {
   .player-layout { grid-template-columns: minmax(0, 1fr); }

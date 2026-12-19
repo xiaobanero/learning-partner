@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BookOpen, Menu, Monitor, Moon, PanelLeftClose,
+import { BookOpen, Menu, Monitor, PanelLeftClose,
   PanelLeftOpen, Search, X } from 'lucide-vue-next'
 import { groups } from '../router/features'
 import { api, isHealthy } from '../api/client'
 import { searchPalette } from '../api/palette'
 import { onboardingStatus } from '../api/onboarding'
 import { useAuth } from '../stores/auth'
+import { useTheme } from '../stores/theme'
 import { modelStatus, requestSettings } from '../api/settings'
 import CommandPalette from './CommandPalette.vue'
 import FeatureIcon from './FeatureIcon.vue'
 import LibrarySwitcher from './LibrarySwitcher.vue'
+import ThemeSwitcher from './ThemeSwitcher.vue'
 import {
   buildRows, confirmOpen, createFocusMemory, createPaletteSearch, matchPages, pageCommands,
   paletteKey, searchHref, shellEscape, shortcutOpens, stepGroup, stepSelection,
@@ -21,6 +23,7 @@ import {
 const route = useRoute()
 const router = useRouter()
 const auth = useAuth()
+const theme = useTheme()
 const modeLabel = computed(() => auth.mode === 'public' ? '公网模式' : '本机模式')
 const collapsed = ref(false)
 const menuOpen = ref(false)
@@ -161,6 +164,7 @@ function onShellEscape(event: KeyboardEvent) {
   void toggleMenu(false)
 }
 onMounted(async () => {
+  theme.init()
   window.addEventListener('keydown', onWindowKey, true)
   narrow.addEventListener('change', resetMenu)
   offline.value = !(await isHealthy())
@@ -205,7 +209,7 @@ watch(() => route.path, async (_, old) => {
       <RouterLink class="status" to="/settings" :class="{ ready:modelStatus.ready }"
                   :title="modelStatus.title">模型</RouterLink>
       <span class="status" title="待开发 · 阶段 25">微信</span>
-      <button disabled aria-label="主题切换，待开发阶段 20" title="待开发 · 阶段 20"><Moon /></button>
+      <ThemeSwitcher compact />
     </header>
     <div v-if="menuOpen" class="shade" @click="toggleMenu(false)" />
     <aside>

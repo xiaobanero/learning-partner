@@ -306,11 +306,11 @@ onMounted(load)
 .steps li { color: var(--subtle); }
 .steps [aria-current='step'] { color: var(--action); font-weight: 700; }
 .stack { display: grid; gap: 14px; }
-fieldset { border: 1px solid var(--line); border-radius: 12px; background: white; padding: 16px; min-width: 0; }
+fieldset { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 16px; min-width: 0; }
 h2 { font-size: 16px; margin-bottom: 10px; }
 label { display: grid; gap: 6px; margin-bottom: 10px; font-size: 14px; font-weight: 600; }
-input, textarea { width: 100%; max-width: 100%; border: 1px solid #cbd6e6; border-radius: 8px; padding: 8px 10px; font: inherit; font-weight: 400; }
+input, textarea { width: 100%; max-width: 100%; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; font: inherit; font-weight: 400; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.primary { background: var(--action); color: white; }
-.wizard [role='alert'] { color: #a43117; }
+.primary { background: var(--action); color: var(--on-action); }
+.wizard [role='alert'] { color: var(--danger); }
 </style>

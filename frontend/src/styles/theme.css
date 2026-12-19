@@ -1,0 +1,210 @@
+/* 全局颜色角色。页面与组件只使用这些角色，不直接写死明暗颜色。 */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f7fb;
+  --surface: #ffffff;
+  --surface-muted: #f7f9fc;
+  --surface-subtle: #eef4ff;
+  --surface-translucent: rgba(255, 255, 255, 0.73);
+  --text: #162745;
+  --text-muted: #566782;
+  --subtle: var(--text-muted);
+  --placeholder: #63728c;
+  --line: #e2e7ef;
+  --line-strong: #cbd6e6;
+  --line-soft: #eff2f7;
+  --action: #245fdd;
+  --action-hover: #164fc2;
+  --action-soft: #edf3ff;
+  --on-action: #ffffff;
+  --focus: #2563eb;
+  --danger: #a43117;
+  --danger-bg: #fff1f0;
+  --danger-line: #f0a6a0;
+  --success: #11734d;
+  --success-bg: #e7f7f1;
+  --warning: #92530e;
+  --warning-bg: #fff6e6;
+  --warning-line: #ffd591;
+  --mark-bg: #ffe8a3;
+  --chip-bg: #edf3ff;
+  --chip-line: #cfdeff;
+  --chip-text: #345eab;
+  --teal: #14796f;
+  --teal-bg: #e3f7f3;
+  --purple: #7451be;
+  --purple-bg: #f1ecff;
+  --overlay: #13274e50;
+  --shadow: #0e234f30;
+  --intro-bg: #eaf2ff;
+  --intro-line: #dbe8ff;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1726;
+  --surface: #172033;
+  --surface-muted: #1d293e;
+  --surface-subtle: #22314c;
+  --surface-translucent: rgba(23, 32, 51, 0.78);
+  --text: #e8eef8;
+  --text-muted: #a9b7cd;
+  --subtle: var(--text-muted);
+  --placeholder: #8fa0ba;
+  --line: #2c3a52;
+  --line-strong: #465a7a;
+  --line-soft: #243149;
+  --action: #8db7ff;
+  --action-hover: #a8c9ff;
+  --action-soft: #213555;
+  --on-action: #0b1a33;
+  --focus: #9fc2ff;
+  --danger: #ff9c8a;
+  --danger-bg: #3b1f1f;
+  --danger-line: #7a3b32;
+  --success: #6fe0b0;
+  --success-bg: #17352c;
+  --warning: #ffd699;
+  --warning-bg: #3a2a12;
+  --warning-line: #6b4a1d;
+  --mark-bg: #4a3f1f;
+  --chip-bg: #1f3354;
+  --chip-line: #35507a;
+  --chip-text: #a9c8ff;
+  --teal: #6fe0cf;
+  --teal-bg: #163b37;
+  --purple: #c5a8ff;
+  --purple-bg: #2c2244;
+  --overlay: rgba(4, 8, 16, 0.65);
+  --shadow: rgba(0, 0, 0, 0.55);
+  --intro-bg: #1b2c4a;
+  --intro-line: #2f4a73;
+}
+
+/* 颜色角色映射到 Element Plus 变量，供现有与后续页面统一使用。 */
+:root {
+  --el-color-white: #ffffff;
+  --el-color-primary: var(--action);
+  --el-color-primary-dark-2: var(--action-hover);
+  --el-color-primary-light-3: var(--action-soft);
+  --el-color-primary-light-5: var(--action-soft);
+  --el-color-primary-light-7: var(--action-soft);
+  --el-color-primary-light-8: var(--action-soft);
+  --el-color-primary-light-9: var(--action-soft);
+  --el-color-success: var(--success);
+  --el-color-warning: var(--warning);
+  --el-color-danger: var(--danger);
+  --el-color-error: var(--danger);
+  --el-color-info: var(--text-muted);
+  --el-bg-color: var(--surface);
+  --el-bg-color-page: var(--bg);
+  --el-bg-color-overlay: var(--surface);
+  --el-text-color-primary: var(--text);
+  --el-text-color-regular: var(--text);
+  --el-text-color-secondary: var(--text-muted);
+  --el-text-color-placeholder: var(--placeholder);
+  --el-text-color-disabled: var(--text-muted);
+  --el-border-color: var(--line-strong);
+  --el-border-color-light: var(--line);
+  --el-border-color-lighter: var(--line-soft);
+  --el-border-color-extra-light: var(--line-soft);
+  --el-border-color-dark: var(--line-strong);
+  --el-border-color-darker: var(--line-strong);
+  --el-border-color-hover: var(--line-strong);
+  --el-fill-color: var(--surface-muted);
+  --el-fill-color-light: var(--surface-muted);
+  --el-fill-color-lighter: var(--surface-muted);
+  --el-fill-color-extra-light: var(--surface);
+  --el-fill-color-blank: var(--surface);
+  --el-fill-color-dark: var(--surface-muted);
+  --el-fill-color-darker: var(--surface-muted);
+  --el-disabled-bg-color: var(--surface-muted);
+  --el-disabled-text-color: var(--text-muted);
+  --el-disabled-border-color: var(--line);
+  --el-mask-color: var(--overlay);
+  --el-overlay-color-lighter: var(--overlay);
+  --el-box-shadow: 0 2px 12px var(--shadow);
+  --el-box-shadow-light: 0 2px 12px var(--shadow);
+  --el-box-shadow-lighter: 0 2px 6px var(--shadow);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* 编辑器与预览跟随全局主题。 */
+[data-theme] .md-editor,
+[data-theme] .md-editor-modal-container {
+  --md-bk-color: var(--surface);
+  --md-bk-color-outstand: var(--surface-muted);
+  --md-bk-hover-color: var(--surface-muted);
+  --md-color: var(--text);
+  --md-hover-color: var(--text);
+  --md-border-color: var(--line);
+  --md-border-hover-color: var(--line-strong);
+  --md-border-active-color: var(--focus);
+  --md-modal-mask: var(--overlay);
+  --md-modal-shadow: 0 24px 80px var(--shadow);
+  --md-scrollbar-bg-color: var(--surface-muted);
+  --md-scrollbar-thumb-color: var(--line-strong);
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+[data-theme] .md-editor .md-editor-preview {
+  --md-theme-color: var(--text);
+  --md-theme-color-reverse: var(--surface-muted);
+  --md-theme-color-hover: var(--surface-subtle);
+  --md-theme-color-hover-inset: var(--line);
+  --md-theme-link-color: var(--action);
+  --md-theme-link-hover-color: var(--action-hover);
+  --md-theme-border-color: var(--line);
+  --md-theme-border-color-reverse: var(--line-strong);
+  --md-theme-border-color-inset: var(--line-strong);
+  --md-theme-bg-color: var(--surface);
+  --md-theme-bg-color-inset: var(--surface-muted);
+  --md-theme-code-block-bg-color: var(--surface-muted);
+  --md-theme-code-block-color: var(--text);
+  --md-theme-code-inline-bg-color: var(--surface-muted);
+  --md-theme-code-inline-color: var(--text);
+  --md-theme-blockquote-bg-color: var(--surface-muted);
+  --md-theme-blockquote-color: var(--text-muted);
+  --md-theme-blockquote-border-color: var(--line-strong);
+  --md-theme-table-border-color: var(--line);
+  --md-theme-table-stripe-bg-color: var(--surface-muted);
+}
+
+/* 明暗切换过渡，尊重减少动态效果偏好。 */
+@media (prefers-reduced-motion: no-preference) {
+  body,
+  header,
+  aside,
+  main,
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

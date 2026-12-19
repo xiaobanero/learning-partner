@@ -629,7 +629,7 @@ watch(chapterDocId, id => {
 .quiz-page { max-width: 1400px; margin: auto; padding: 28px 24px; overflow-x: clip; }
 .page-heading p { margin-top: 8px; color: var(--subtle); }
 .exam-config {
-  display: grid; gap: 14px; background: #fff; border: 1px solid var(--line);
+  display: grid; gap: 14px; background: var(--surface); border: 1px solid var(--line);
   border-radius: 12px; padding: 16px; margin: 16px 0; min-width: 0;
 }
 fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
@@ -637,8 +637,8 @@ legend { font-size: 13px; color: var(--subtle); padding: 0 4px; }
 label { font-size: 13px; color: var(--subtle); display: grid; gap: 4px; min-width: 0; }
 label.check { display: flex; align-items: center; gap: 6px; color: inherit; font-size: 14px; }
 .exam-config input, .exam-config select {
-  padding: 7px 9px; border: 1px solid #bfc8d7; border-radius: 6px; font: inherit;
-  color: #162745; background: #fff; max-width: 100%;
+  padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: 6px; font: inherit;
+  color: var(--text); background: var(--surface); max-width: 100%;
 }
 .exam-config input[type="checkbox"] { padding: 0; width: 16px; height: 16px; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
@@ -646,17 +646,17 @@ label.check { display: flex; align-items: center; gap: 6px; color: inherit; font
 .counts label { min-width: 90px; }
 .counts input { width: 70px; }
 .hint { color: var(--subtle); font-size: 13px; margin: 0; }
-.primary { background: var(--action); color: #fff; border: none; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+.primary { background: var(--action); color: var(--on-action); border: none; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
 .primary:disabled { opacity: .55; cursor: default; }
 .citation {
-  border: 1px solid #cfdeff; background: #f3f7ff; border-radius: 10px; padding: 10px 14px;
+  border: 1px solid var(--chip-line); background: var(--action-soft); border-radius: 10px; padding: 10px 14px;
   margin: 12px 0; display: grid; gap: 4px;
 }
 .citation p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 .meta { color: var(--subtle); font-size: 13px; margin: 8px 0; }
 .result-phase { display: grid; gap: 10px; margin: 16px 0; }
 .result-phase > button, .saved-exams button {
-  border: 1px solid #bfc8d7; background: #fff; border-radius: 7px; padding: 7px 11px; cursor: pointer;
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 7px 11px; cursor: pointer;
   color: inherit;
 }
 .saved-exams { margin-top: 22px; }

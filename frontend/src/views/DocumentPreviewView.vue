@@ -61,7 +61,7 @@ onMounted(load)
 
 <style scoped>
 .return { color: var(--action); gap: 7px; width: fit-content; margin-bottom: 18px; }
-article { background: white; border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+article { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
 .preview-head { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; }
 h1 { overflow-wrap: anywhere; margin-bottom: 18px; }
 .preview-head button { color: var(--action); gap: 6px; white-space: nowrap; }

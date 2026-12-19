@@ -284,6 +284,61 @@ docker compose --env-file docker/.env.public.example -f docker/compose.public.ya
 
 题库、错题列表、统计、导出与重练都逐条复核题目涉及的全部来源库：成员只看自己的个人题目与错题，管理员不查看他人个人题库；任一来源库被撤权后相关题目、错题、统计与导出隐藏且直接操作返回 404，恢复授权后原状态恢复。试卷结果页显示本次错题收录状态与逐题「已收录错题本」标记，并可点击「重做错题」只重练本次答错的题目。回退时暂停错题登记与复练，保留已交卷快照、个人题库与错题状态，修复后按作答标识补建缺失记录。
 
+## 阶段 20 亮暗主题与无障碍样式
+
+本阶段不新增数据库迁移，`user_version` 保持 16。更新源码后重新构建前端即可：
+
+```sh
+npm --prefix frontend run build
+```
+
+### 偏好与生效规则
+
+- 主题偏好保存在浏览器 `localStorage` 的 `study-buddy.theme`，取值为 `system`（跟随系统）、`light`、`dark`，默认 `system`。顶栏主题按钮与 `/settings` 的「外观主题」共用同一个 Pinia store。
+- 手动选择 `light` 或 `dark` 后优先于系统设置；系统 `prefers-color-scheme` 变化只在 `system` 模式下改变页面。刷新与重新打开页面保留手动选择。
+- 存储值损坏、读取被拒绝或写入失败时回到可用的跟随系统默认值；当前页面仍可临时切换，不会阻塞操作。
+- `index.html` 的启动脚本在样式绘制前按同一键设置 `data-theme`，减少首屏闪色；应用启动后再由 `useTheme().init()` 接管并只注册一次媒体查询监听。
+- 顶栏按钮可点击或键盘 Enter 循环 `跟随系统 → 亮色 → 暗色`；设置页提供三个带文字的 radio，可用键盘方向键切换，焦点样式由全局 `:focus-visible` 保持可见。
+
+### 颜色角色（阶段 21–25 沿用）
+
+所有页面和组件只使用 `frontend/src/styles/theme.css` 中定义的颜色角色，不在业务样式里写死明暗色值：
+
+| 角色 | 用途 |
+| --- | --- |
+| `--bg` / `--surface` / `--surface-muted` / `--surface-subtle` | 页面背景、卡片表面、次级表面、选中/提示底 |
+| `--text` / `--text-muted`（兼容别名 `--subtle`）/ `--placeholder` | 正文、辅助文字、占位提示 |
+| `--line` / `--line-strong` / `--line-soft` | 分隔线、输入框与可交互边界、弱分隔 |
+| `--action` / `--action-hover` / `--action-soft` / `--on-action` | 主操作与链接、悬停、浅色选中底、落在主操作上的文字和图标 |
+| `--focus` | 键盘焦点轮廓 |
+| `--danger` / `--danger-bg` / `--danger-line`，`--success` / `--success-bg`，`--warning` / `--warning-bg` / `--warning-line` | 错误、成功、警告状态；状态同时提供文本或图标 |
+| `--mark-bg`、`--chip-bg` / `--chip-line` / `--chip-text`、`--teal` / `--teal-bg`、`--purple` / `--purple-bg` | 高亮、标签、分类图标 |
+| `--overlay` / `--shadow` / `--intro-bg` / `--intro-line` / `--surface-translucent` | 遮罩、阴影、引导卡片 |
+
+- 亮色角色继承白色内容面、浅灰背景 `#f5f7fb` 与蓝色主操作 `#245fdd`。暗色是一套独立色板（深色表面、浅色正文、独立的图表八色序列）。
+- 角色同时映射到 Element Plus 变量（`--el-bg-color`、`--el-bg-color-page`、`--el-text-color-primary`、`--el-text-color-secondary`、`--el-border-color`、`--el-color-primary`、`--el-color-danger` 等）；新增 Element Plus 组件时直接继承这些变量。
+- 在 `--action` 背景上的文字或图标必须使用 `--on-action`，不要写死白色；暗色下 `--action` 为浅蓝，`--on-action` 为深色，保证按钮对比度。
+- 新颜色角色必须在 `:root, [data-theme="light"]` 和 `[data-theme="dark"]` 同步定义，并在 `src/stores/theme.test.ts` 的对比度用例中补充中英文正文至少 4.5:1 的配对。
+- Markdown 编辑器使用 `:theme="theme.resolved"`，预览变量由 `theme.css` 覆盖；ECharts 图表通过 `chartColors(theme.resolved)` 读取背景、文字、边、节点边框、提示框和独立色板，导出 PNG/SVG 使用同主题背景。切换主题只重绘，不重新请求数据，也保留笔记草稿、当前选中节点和导图缩放/平移位置。
+- 图表同时保留可读文字摘要：导图文字大纲、图谱节点摘要与节点类型图例（含文字、数量和色块）。
+- 减少动态效果偏好下，主题过渡和图表动画关闭（`transition-duration: 0s` / 图表 `animation: false`）；正常模式只保留轻量的颜色过渡。
+
+### 验收与回退
+
+1. 在顶栏和 `/settings` 依次设置跟随系统、亮色、暗色并刷新；改变系统外观，确认仅跟随系统模式随之变化，手动选择保持不变。
+2. 在笔记输入未保存文字后切换主题，确认草稿、焦点和预览同步换色；重新加载页面不产生额外读取请求。
+3. 在导图选中节点并缩放后切换主题，确认节点选中、缩放位置和文字大纲保留；在图谱检查节点类型图例和选中节点。
+4. 在 1440px 与 768px 对照亮暗画面，检查正文与背景对比度、焦点轮廓、错误/禁用/悬停状态以及无横向溢出。需要手动留证时保存三组截图与对比度记录。
+5. 回退到默认外观：在设置页选择「跟随系统」或清除浏览器 `study-buddy.theme` 即可，业务数据、图谱和导图结构不变。若需回退代码，还原前端 `theme.css` 引用与组件样式并重新执行 `npm --prefix frontend run build`。
+
+### 自动验证命令
+
+```sh
+npm --prefix frontend run test -- src/stores/theme.test.ts
+npm --prefix frontend run test -- src/components/MindmapTree.test.ts
+PATH="$PWD/.venv/Scripts:$PATH" npm --prefix frontend run e2e -- e2e/phase-20.spec.ts
+```
+
 ## 自动验证
 
 

@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest'
+import { createPinia } from 'pinia'
 import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import MindmapTree from './MindmapTree.vue'
+import { chartColors } from '../stores/theme'
 import {
   flattenNodes, findNode, nodeSourceHref, parseImportJson, renameNode, toEchartsNode,
   toExportJson, toMarkdownOutline, truncateLabel, writebackState,
@@ -122,6 +124,21 @@ test('chart conversion truncates long labels and marks the selected node', () =>
   expect(chartNode.children?.[0].label).toBeUndefined()
 })
 
+test('chart node borders follow the active theme palette', () => {
+  const light = chartColors('light')
+  const dark = chartColors('dark')
+  const lightSelected = toEchartsNode(tree, 'section', light)
+  const lightPlain = toEchartsNode(tree, undefined, light)
+  const darkSelected = toEchartsNode(tree, 'section', dark)
+  const darkPlain = toEchartsNode(tree, undefined, dark)
+  expect(lightSelected.children?.[0].children?.[0].itemStyle.borderColor).toBe(light.selectedBorder)
+  expect(lightPlain.itemStyle.borderColor).toBe(light.nodeBorder)
+  expect(darkSelected.children?.[0].children?.[0].itemStyle.borderColor).toBe(dark.selectedBorder)
+  expect(darkPlain.itemStyle.borderColor).toBe(dark.nodeBorder)
+  expect(dark.selectedBorder).not.toBe(light.selectedBorder)
+  expect(dark.nodeBorder).not.toBe(light.nodeBorder)
+})
+
 test('tree component exposes an accessible image role and text outline', async () => {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -144,6 +161,7 @@ test('tree component exposes an accessible image role and text outline', async (
     },
     selected: 'chapter',
   })
+  app.use(createPinia())
   app.use(router)
   await router.push('/mindmap')
   await router.isReady()

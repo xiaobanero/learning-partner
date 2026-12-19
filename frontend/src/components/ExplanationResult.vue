@@ -78,6 +78,6 @@ const emit = defineEmits<{
 .toolbar p, .sources span { color: var(--subtle); font-size: 13px; }
 h2 { font-size: 16px; margin: 0; }
 .body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; margin: 6px 0 0; }
-button, a { border: 1px solid var(--line); background: white; border-radius: 8px; padding: 6px 10px; color: inherit; }
+button, a { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 10px; color: inherit; }
 .sources p { display: grid; gap: 4px; overflow-wrap: anywhere; }
 </style>

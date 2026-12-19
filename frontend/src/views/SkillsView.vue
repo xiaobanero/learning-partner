@@ -230,7 +230,7 @@ onMounted(load)
 .import label, .panel label, .editor label { display: grid; gap: 4px; font-size: 13px; color: var(--subtle); }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 .panel {
-  background: white; border: 1px solid var(--line); border-radius: 12px; padding: 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
   display: grid; gap: 10px; min-width: 0;
 }
 .editor {
@@ -240,12 +240,12 @@ onMounted(load)
 .panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; }
 .panel dt { color: var(--subtle); }
 .source {
-  margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: #f7f9fc;
+  margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-muted);
   border-radius: 8px; padding: 12px; max-width: 100%;
 }
 textarea, input[type="text"], .editor input { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
 .editor { width: min(560px, calc(100% - 32px)); }
-.editor::backdrop { background: #10203e61; }
+.editor::backdrop { background: var(--overlay); }
 @media (max-width: 768px) {
   .skills { max-width: 100%; }
   .skills h1 { font-size: 22px; }

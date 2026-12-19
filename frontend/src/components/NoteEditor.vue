@@ -11,9 +11,11 @@ import {
   deleteNote, downloadNote, ingestNote, loadNote, NoteRequestError, saveNote, uploadAttachment,
   type Note,
 } from '../api/notes'
+import { useTheme } from '../stores/theme'
 
 const route = useRoute()
 const router = useRouter()
+const theme = useTheme()
 const toolbars = [
   'title', 'bold', 'italic', 'strikeThrough', '-',
   'unorderedList', 'orderedList', 'quote', 'code', 'table', 'link', 'image', 0, '-',
@@ -223,6 +225,7 @@ async function remove() {
         v-if="mode !== 'preview'"
         v-model="markdown"
         language="zh-CN"
+        :theme="theme.resolved"
         :toolbars="[...toolbars]"
         :footers="['markdownTotal']"
         :preview="mode === 'split'"
@@ -233,7 +236,7 @@ async function remove() {
           <NormalToolbar title="分割线" :on-click="insertRule">—</NormalToolbar>
         </template>
       </MdEditor>
-      <MdPreview v-else v-model="markdown" language="zh-CN" :sanitize="sanitizePreview" />
+      <MdPreview v-else v-model="markdown" language="zh-CN" :theme="theme.resolved" :sanitize="sanitizePreview" />
     </div>
     <section v-if="children.length" aria-label="子笔记">
       <h2>子笔记</h2>
@@ -257,13 +260,13 @@ async function remove() {
 <style scoped>
 .note-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .note-bar input {
-  flex: 1; min-width: 180px; height: 40px; border: 1px solid #cbd6e6; border-radius: 8px; padding: 0 12px; font: inherit;
+  flex: 1; min-width: 180px; height: 40px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 0 12px; font: inherit;
 }
 .modes { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.modes button[aria-pressed="true"] { background: #edf3ff; color: var(--action); }
+.modes button[aria-pressed="true"] { background: var(--action-soft); color: var(--action); }
 .meta, .source { display: flex; gap: 12px; align-items: center; color: var(--subtle); margin: 8px 0 12px; }
-.badge { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; background: white; }
-.conflict { color: #a43117; }
+.badge { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; background: var(--surface); }
+.conflict { color: var(--danger); }
 .note-editor { width: 100%; min-width: 0; max-width: 100%; }
 .note-editor :deep(.md-editor) { height: min(68vh, 640px); max-width: 100%; }
 .note-editor :deep(.cm-scroller) { overflow: auto; }

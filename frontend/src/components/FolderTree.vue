@@ -63,5 +63,5 @@ function onDrop(event: DragEvent, parentId: string | null) {
 .folder-tree { display: grid; gap: 8px; min-width: 0; }
 .folder-tree ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
 .folder-tree button { max-width: 100%; min-width: 0; justify-content: flex-start; text-align: left; overflow-wrap: anywhere; }
-button[aria-current="true"] { background: #edf3ff; color: var(--action); font-weight: 600; }
+button[aria-current="true"] { background: var(--action-soft); color: var(--action); font-weight: 600; }
 </style>

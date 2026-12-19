@@ -90,15 +90,15 @@ const related = computed(() => {
   max-width: 38%;
   padding: 18px;
   border-left: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   overflow-wrap: anywhere;
 }
 .drawer-head { display: flex; align-items: center; gap: 8px; }
 .drawer-head h2 { font-size: 18px; }
 .badge {
   border-radius: 999px;
-  background: #fff1dd;
-  color: #8b4b08;
+  background: var(--warning-bg);
+  color: var(--warning);
   padding: 2px 8px;
   font-size: 12px;
   white-space: nowrap;

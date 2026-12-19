@@ -1,3 +1,5 @@
+import { chartColors, type ChartColors } from '../stores/theme'
+
 export interface MindmapRef {
   kind?: string
   document_id?: string
@@ -207,19 +209,23 @@ export function parseImportJson(text: string): ImportedMindmap {
   return { ...record, title, tree: tree as unknown as MindmapNode }
 }
 
-export function toEchartsNode(node: MindmapNode, selected?: string): EchartsTreeNode {
+export function toEchartsNode(
+  node: MindmapNode,
+  selected?: string,
+  colors: ChartColors = chartColors('light'),
+): EchartsTreeNode {
   const active = selected === node.id
   const result: EchartsTreeNode = {
     id: node.id,
     name: node.name,
     fullName: node.name,
     itemStyle: {
-      borderColor: active ? '#162745' : '#ffffff',
+      borderColor: active ? colors.selectedBorder : colors.nodeBorder,
       borderWidth: active ? 3 : 1,
     },
   }
   if (node.children && node.children.length) {
-    result.children = node.children.map(child => toEchartsNode(child, selected))
+    result.children = node.children.map(child => toEchartsNode(child, selected, colors))
   }
   return result
 }

@@ -581,8 +581,8 @@ watch([status, kind, title], () => {
 .doc-toolbar { justify-content: space-between; align-items: flex-start; gap: 16px; }
 .doc-toolbar h2 { font-size: 19px; }
 .actions { flex-wrap: wrap; justify-content: flex-end; }
-.actions button, .action-dialog button { border: 1px solid var(--line); background: white; }
-.doc-primary, .doc-primary:hover { background: var(--action); color: white; border-color: transparent; border-radius: 8px; padding: 8px 12px; }
+.actions button, .action-dialog button { border: 1px solid var(--line); background: var(--surface); }
+.doc-primary, .doc-primary:hover { background: var(--action); color: var(--on-action); border-color: transparent; border-radius: 8px; padding: 8px 12px; }
 .doc-primary:disabled { opacity: .6; }
 input[type=file] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .doc-scroll { overflow-x: auto; max-width: 100%; margin-top: 16px; }
@@ -591,17 +591,17 @@ th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--lin
 th { color: var(--subtle); font-weight: 600; }
 .doc-name { overflow-wrap: anywhere; min-width: 12em; }
 .doc-name a { color: var(--action); font-weight: 600; }
-.failure { color: #a43117; }
+.failure { color: var(--danger); }
 .action-dialog {
   width: min(460px, calc(100% - 32px)); padding: 26px; border: none; border-radius: 16px;
-  color: inherit; box-shadow: 0 24px 80px #0e234f30;
+  color: inherit; box-shadow: 0 24px 80px var(--shadow);
 }
-.action-dialog::backdrop { background: #13274e50; }
+.action-dialog::backdrop { background: var(--overlay); }
 .action-dialog h2 { font-size: 18px; margin-bottom: 8px; }
 .action-dialog form { display: grid; gap: 12px; }
 .action-dialog label { display: grid; gap: 6px; font-size: 13px; color: var(--subtle); }
 .action-dialog input, .action-dialog select {
-  height: 36px; border: 1px solid #cbd6e6; border-radius: 8px; padding: 0 10px; font: inherit; color: #162745; background: white;
+  height: 36px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 0 10px; font: inherit; color: var(--text); background: var(--surface);
 }
 .action-dialog fieldset { border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 8px; padding: 8px; }
 .action-dialog footer, .chips { display: flex; justify-content: flex-end; gap: 8px; }

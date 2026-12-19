@@ -51,14 +51,14 @@ const parts = computed(() => {
 
 <style scoped>
 .hit {
-  background: white; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px;
   margin-top: 12px; min-width: 0; max-width: 100%;
 }
 header { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; flex-wrap: wrap; }
 h2 { font-size: 16px; overflow-wrap: anywhere; min-width: 0; }
 header p { color: var(--subtle); font-size: 13px; display: flex; gap: 10px; white-space: nowrap; }
 .snippet { margin: 10px 0; line-height: 1.7; overflow-wrap: anywhere; }
-mark { background: #ffe8a3; color: inherit; overflow-wrap: anywhere; }
+mark { background: var(--mark-bg); color: inherit; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .actions a { color: var(--action); }
 </style>

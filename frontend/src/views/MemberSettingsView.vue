@@ -202,7 +202,7 @@ async function resetPassword(member: Member) {
 .members { max-width: 880px; }
 .members h1 { margin-bottom: 18px; }
 .members .panel {
-  background: white; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
   padding: 22px 24px; margin-bottom: 16px;
 }
 .members h2 { font-size: 18px; margin-bottom: 12px; }
@@ -211,14 +211,14 @@ async function resetPassword(member: Member) {
 .members input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--action); }
 .members input:not([type=checkbox]) {
   display: block; width: 100%; height: 40px; margin-top: 6px; padding: 0 12px;
-  border: 1px solid #cbd6e6; border-radius: 8px; font: inherit;
+  border: 1px solid var(--line-strong); border-radius: 8px; font: inherit;
 }
 .members article + article { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
 .members .row, .members .grants { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .members .primary {
-  background: var(--action); color: white; border-radius: 8px; padding: 10px 16px; justify-content: center;
+  background: var(--action); color: var(--on-action); border-radius: 8px; padding: 10px 16px; justify-content: center;
 }
-.members .primary:not(:disabled):hover { background: #164fc2; color: white; }
+.members .primary:not(:disabled):hover { background: var(--action-hover); color: var(--on-action); }
 @media (max-width: 735px) {
   .members .panel { padding: 16px; }
   .members .primary { width: 100%; }

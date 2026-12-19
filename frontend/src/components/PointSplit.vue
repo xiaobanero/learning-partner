@@ -98,14 +98,14 @@ onUnmounted(() => window.removeEventListener('resize', measure))
 .desk.narrow, .desk.collapsed { height: auto; }
 .conversation, .point-pane { min-height: 0; overflow: auto; }
 .point-pane {
-  display: flex; flex-direction: column; background: white;
+  display: flex; flex-direction: column; background: var(--surface);
   border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
 }
-.separator { cursor: col-resize; background: #d5deec; border-radius: 999px; }
-.separator:focus-visible { outline: 3px solid #2563eb; }
+.separator { cursor: col-resize; background: var(--line); border-radius: 999px; }
+.separator:focus-visible { outline: 3px solid var(--focus); }
 .tablist, .pane-bar { display: flex; flex-wrap: wrap; gap: 4px; }
 .tablist { margin-bottom: 8px; }
-.tablist button[aria-selected=true] { background: #edf3ff; color: var(--action); font-weight: 600; }
+.tablist button[aria-selected=true] { background: var(--action-soft); color: var(--action); font-weight: 600; }
 .pane-bar { justify-content: flex-end; }
 .reopen { margin-top: 8px; }
 </style>

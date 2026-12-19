@@ -84,19 +84,19 @@ function showEmpty(group: PaletteRow['group']) {
 
 <style scoped>
 .palette-shade {
-  position: fixed; inset: 0; z-index: 5; border: 0; background: #13274e50; padding: 0;
+  position: fixed; inset: 0; z-index: 5; border: 0; background: var(--overlay); padding: 0;
 }
 .palette {
   position: fixed; z-index: 6; top: 72px; left: 50%; transform: translateX(-50%);
   width: min(640px, calc(100vw - 32px)); max-height: min(70vh, 560px);
-  display: flex; flex-direction: column; background: white; color: #162745;
-  border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 80px #0e234f30;
+  display: flex; flex-direction: column; background: var(--surface); color: var(--text);
+  border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 80px var(--shadow);
   overflow: hidden;
 }
 .query { display: flex; align-items: center; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); }
 .query input {
-  flex: 1; min-width: 0; height: 40px; border: 1px solid #cbd6e6; border-radius: 8px;
-  padding: 0 12px; font: inherit; font-size: 15px; color: #162745;
+  flex: 1; min-width: 0; height: 40px; border: 1px solid var(--line-strong); border-radius: 8px;
+  padding: 0 12px; font: inherit; font-size: 15px; color: var(--text);
 }
 .query kbd { color: var(--subtle); }
 .results { overflow: auto; padding: 8px 12px 12px; }
@@ -111,7 +111,7 @@ button[role=option] small {
   color: var(--subtle); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   max-width: 46%;
 }
-button.selected { background: #edf3ff; color: var(--action); }
+button.selected { background: var(--action-soft); color: var(--action); }
 footer { border-top: 1px solid var(--line); padding: 8px 12px; }
 footer button { color: var(--action); font-weight: 600; }
 [role=alert], [role=status] { margin: 0 12px 4px; font-size: 13px; }

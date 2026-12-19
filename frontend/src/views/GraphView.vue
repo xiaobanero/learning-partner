@@ -495,17 +495,17 @@ async function confirmRebuild() {
 .graph-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 16px 0; }
 .graph-tools label { display: grid; gap: 4px; font-size: 13px; color: var(--subtle); min-width: 120px; }
 .graph-tools input, .graph-tools select, .kb-dialog input, .kb-dialog select {
-  padding: 8px 10px; border: 1px solid #bfc8d7; border-radius: 6px; font: inherit; color: inherit;
-  background: #fff;
+  padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 6px; font: inherit; color: inherit;
+  background: var(--surface);
 }
 .kb-dialog label { display: grid; gap: 6px; margin: 12px 0; font-size: 14px; }
 .graph-tools button, .node-summary button, .history button {
-  border: 1px solid #bfc8d7; background: #fff; border-radius: 7px; padding: 8px 12px; cursor: pointer;
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 8px 12px; cursor: pointer;
 }
 .graph-tools button:disabled { opacity: .55; cursor: default; }
 .graph-status { display: flex; flex-wrap: wrap; gap: 14px; color: var(--subtle); font-size: 13px; margin: 8px 0; }
 .graph-layout {
-  display: flex; width: 100%; margin-top: 10px; background: #fff;
+  display: flex; width: 100%; margin-top: 10px; background: var(--surface);
   border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
 }
 .node-summary { margin-top: 18px; }
@@ -515,11 +515,11 @@ async function confirmRebuild() {
   gap: 2px; max-width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere;
   color: inherit;
 }
-.node-summary mark { background: #ffe58f; border-radius: 3px; padding: 0 1px; }
+.node-summary mark { background: var(--mark-bg); border-radius: 3px; padding: 0 1px; }
 .admin-tools { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 20px; }
 .history { margin-top: 12px; color: var(--subtle); font-size: 14px; }
 .history ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
-.impact { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: #f4f7fd; }
+.impact { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: var(--surface-muted); }
 @media (max-width: 800px) {
   .graph-page { padding: 16px; }
   .graph-layout { display: block; }

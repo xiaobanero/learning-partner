@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { Download, SlidersHorizontal, Settings2 } from 'lucide-vue-next'
+import { Download, SlidersHorizontal, Settings2, SunMoon } from 'lucide-vue-next'
 import ModelSettingsForm from '../components/ModelSettingsForm.vue'
 import PasswordForm from '../components/PasswordForm.vue'
+import ThemeSwitcher from '../components/ThemeSwitcher.vue'
 import { requestSettings, type Settings } from '../api/settings'
 import { requestLibraries, type Library } from '../api/libraries'
 import { deleteSample, onboardingStatus } from '../api/onboarding'
@@ -103,21 +104,30 @@ onMounted(async () => {
 
 <template>
   <div class="page settings">
-    <template v-if="auth.ready && !auth.isAdmin">
-      <h1>系统设置</h1>
-      <p role="alert">成员不能修改模型设置。</p>
-      <PasswordForm v-if="auth.mode === 'public'" />
-    </template>
-    <template v-else>
     <div class="page-heading">
       <h1>系统设置</h1>
-      <div class="page-actions">
+      <div v-if="auth.ready && auth.isAdmin" class="page-actions">
         <RouterLink to="/onboarding">重新打开向导</RouterLink>
         <button v-if="sampleReady" type="button" @click="removeSample">删除示例库</button>
         <a v-if="saved" class="secondary" href="/api/v1/settings/export" download="settings.json"
            title="仅导出已保存的非敏感参数，不含密钥和服务地址"><Download />导出配置</a>
       </div>
     </div>
+    <section class="settings-card theme-card" aria-labelledby="theme-heading">
+      <div class="group-title">
+        <span class="service-icon"><SunMoon /></span>
+        <div>
+          <h2 id="theme-heading">外观主题</h2>
+          <p>默认跟随系统，手动选择会记忆在此浏览器，并与顶栏主题按钮同步。</p>
+        </div>
+      </div>
+      <ThemeSwitcher />
+    </section>
+    <template v-if="auth.ready && !auth.isAdmin">
+      <p role="alert">成员不能修改模型设置。</p>
+      <PasswordForm v-if="auth.mode === 'public'" />
+    </template>
+    <template v-else>
     <p v-if="sampleNote" role="status">{{ sampleNote }}</p>
     <div v-if="!saved" aria-live="polite">
       <template v-if="error"><p role="alert">{{ error }}</p><button @click="load">重新加载</button></template>
@@ -172,7 +182,7 @@ onMounted(async () => {
                 <input v-model.number="system.mastery_threshold" type="number" min="1" max="10" required aria-label="错题掌握所需连对次数" />
               </label>
             </div>
-            <p class="hint">当前时区 {{ saved.system.timezone }} · 主题切换将在阶段 20 开放</p>
+            <p class="hint">当前时区 {{ saved.system.timezone }} · 主题偏好保存在此浏览器</p>
           </template>
         </fieldset>
         <div class="actions">
@@ -197,62 +207,64 @@ onMounted(async () => {
 .settings .page-heading, .settings .key-label { justify-content: space-between; }
 .settings .page-heading { margin-bottom: 20px; }
 .settings .page-actions { gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.settings .theme-card { padding-bottom: 22px; }
+.settings .theme-card .group-title { margin-bottom: 16px; }
 .settings .primary, .settings .secondary {
-  border: 1px solid #cbd6e7; background: white; border-radius: 8px; gap: 7px;
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 8px; gap: 7px;
   font-size: 14px; padding: 0 15px; justify-content: center; height: 38px;
-  color: #344969; white-space: nowrap; font-weight: 500;
+  color: var(--text); white-space: nowrap; font-weight: 500;
 }
-.settings .primary { background: var(--action); border-color: var(--action); color: white; min-width: 84px; }
-.settings .primary:not(:disabled):hover { background: #164fc2; color: white; }
-.settings .secondary:not(:disabled):hover { background: #f6f9ff; border-color: #7599ed; }
+.settings .primary { background: var(--action); border-color: var(--action); color: var(--on-action); min-width: 84px; }
+.settings .primary:not(:disabled):hover { background: var(--action-hover); color: var(--on-action); }
+.settings .secondary:not(:disabled):hover { background: var(--action-soft); border-color: var(--focus); }
 .settings button:disabled { opacity: .6; cursor: not-allowed; }
 .settings .secondary svg, .settings .key-input svg, .settings .ok svg { width: 16px; height: 16px; }
-.setting-tabs { margin: 0 0 22px; border-bottom: 1px solid #d8dfeb; gap: clamp(12px, 3vw, 40px); }
+.setting-tabs { margin: 0 0 22px; border-bottom: 1px solid var(--line); gap: clamp(12px, 3vw, 40px); }
 .setting-tabs :is(button,a) {
   font-size: 15px; color: var(--subtle); padding: 9px 5px 13px; margin-bottom: -1px;
   border-radius: 0; border-bottom: 3px solid transparent;
 }
 .setting-tabs [aria-pressed=true], .setting-tabs a:hover { border-color: var(--action); color: var(--action); font-weight: 600; }
 .settings-card {
-  background: white; border-radius: 14px; border: 1px solid var(--line);
-  margin-bottom: 20px; padding: 24px 28px 20px; box-shadow: 0 2px 4px #17255404;
+  background: var(--surface); border-radius: 14px; border: 1px solid var(--line);
+  margin-bottom: 20px; padding: 24px 28px 20px; box-shadow: 0 2px 4px var(--shadow);
 }
 .settings .group-title { gap: 13px; margin-bottom: 22px; }
 .settings h2 { font-size: 18px; line-height: 1.5; }
 .settings .group-title p, .settings .hint, .settings .feedback {
   font-size: 13px; color: var(--subtle); margin-top: 3px; line-height: 1.65;
 }
-.settings .service-icon { display: grid; place-items: center; flex: none; width: 43px; height: 43px; background: #eaf1ff; color: var(--action); border-radius: 11px; }
+.settings .service-icon { display: grid; place-items: center; flex: none; width: 43px; height: 43px; background: var(--action-soft); color: var(--action); border-radius: 11px; }
 .settings .service-icon svg { width: 23px; height: 23px; }
-#embedding .service-icon { background: #e3f7f3; color: #14796f; }
-#rerank .service-icon { background: #f1ecff; color: #7451be; }
-.settings .state { margin-left: auto; background: #f0f3f8; color: var(--subtle); font-size: 12px; padding: 4px 10px; border-radius: 15px; white-space: nowrap; }
-.settings .active { background: #e4f7ee; color: #146f50; }
+#embedding .service-icon { background: var(--teal-bg); color: var(--teal); }
+#rerank .service-icon { background: var(--purple-bg); color: var(--purple); }
+.settings .state { margin-left: auto; background: var(--surface-muted); color: var(--subtle); font-size: 12px; padding: 4px 10px; border-radius: 15px; white-space: nowrap; }
+.settings .active { background: var(--success-bg); color: var(--success); }
 .settings fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .settings .form-grid, .settings .params { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; gap: 17px 22px; }
 .settings .params { margin-top: 17px; }
 .settings .wide { grid-column: 1 / -1; }
 #llm .params { grid-template-columns: repeat(3,minmax(0,1fr)) auto; }
-.settings label, .settings .key-field { display: grid; gap: 7px; font-size: 14px; line-height: 20px; min-width: 0; color: #344664; font-weight: 500; }
+.settings label, .settings .key-field { display: grid; gap: 7px; font-size: 14px; line-height: 20px; min-width: 0; color: var(--text); font-weight: 500; }
 .settings input:not([type=checkbox]), .settings select, .settings output {
   display: block; padding: 0 12px; height: 40px; font: inherit; line-height: 38px; font-weight: 400;
-  width: 100%; min-width: 0; border: 1px solid #cbd6e6; border-radius: 8px; color: #162745; background: white;
+  width: 100%; min-width: 0; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--text); background: var(--surface);
 }
-.settings input::placeholder { color: #687994; }
-.settings :is(input,select):focus { outline: 2px solid #467ce6; outline-offset: 1px; }
-.settings input:disabled, .settings output { background: #f5f7fb; color: var(--subtle); }
+.settings input::placeholder { color: var(--placeholder); }
+.settings :is(input,select):focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+.settings input:disabled, .settings output { background: var(--surface-muted); color: var(--subtle); }
 .settings .check { flex-direction: row; min-height: 40px; cursor: pointer; }
 .settings .check input { width: 16px; height: 16px; accent-color: var(--action); margin: 0; flex: none; }
 .settings .key-input { position: relative; }
 .settings .key-input input:not([type=checkbox]) { padding-right: 42px; }
 .settings .key-input button { position: absolute; top: 4px; right: 4px; }
-.settings .text-button { font-size: 12px; line-height: 20px; padding: 0 4px; color: #a43117; }
-.settings .actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; gap: 10px; border-top: 1px solid #edf0f5; }
+.settings .text-button { font-size: 12px; line-height: 20px; padding: 0 4px; color: var(--danger); }
+.settings .actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; gap: 10px; border-top: 1px solid var(--line-soft); }
 .settings .feedback { margin-right: auto; display: flex; gap: 10px; flex-wrap: wrap; margin-top: 0; }
 .settings .feedback p { margin-bottom: 0; }
-.settings .ok { gap: 4px; color: #11734d; }
+.settings .ok { gap: 4px; color: var(--success); }
 .settings .hint { margin-top: 18px; }
-.settings .warning { font-size: 14px; padding: 12px; color: #92530e; background: #fff6e6; margin: 16px 0; border-radius: 8px; }
+.settings .warning { font-size: 14px; padding: 12px; color: var(--warning); background: var(--warning-bg); margin: 16px 0; border-radius: 8px; }
 @media(max-width: 730px) {
   .settings-card { padding: 18px; }
   .settings .form-grid { grid-template-columns: minmax(0,1fr); }

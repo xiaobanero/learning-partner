@@ -3,7 +3,29 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>学习搭子</title>
+    <script>
+      (function () {
+        var preference = 'system'
+        try {
+          var stored = localStorage.getItem('study-buddy.theme')
+          if (stored === 'light' || stored === 'dark' || stored === 'system') preference = stored
+        } catch (error) {
+          preference = 'system'
+        }
+        var dark = preference === 'dark'
+        if (preference === 'system') {
+          try {
+            dark = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          } catch (error) {
+            dark = false
+          }
+        }
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+      })()
+    </script>
   </head>
   <body>
     <div id="app"></div>

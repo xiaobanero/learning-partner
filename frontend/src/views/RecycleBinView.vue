@@ -152,7 +152,7 @@ th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--lin
 .confirm {
   width: min(420px, calc(100% - 32px)); border: none; border-radius: 16px; padding: 24px;
 }
-.confirm::backdrop { background: #13274e50; }
+.confirm::backdrop { background: var(--overlay); }
 .confirm h2 { margin: 0 0 8px; font-size: 18px; }
 @media (max-width: 768px) {
   table { min-width: 640px; }

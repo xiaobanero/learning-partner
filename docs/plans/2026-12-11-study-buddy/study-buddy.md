@@ -227,6 +227,7 @@
 **Status:** In Progress
 **需求对应** · F-26
 **手动验收** · 待确认
+**技术验收** · 2026-12-19 后端 282 项、前端单测 83 项、Playwright 54 项通过。手动验收待确认。[记录](phase-20-theme.md#验收记录)
 
 ### Phase 21: 学习路径与排程
 **File:** [phase-21-learning-paths.md](phase-21-learning-paths.md)

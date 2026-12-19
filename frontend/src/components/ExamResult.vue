@@ -153,37 +153,37 @@ function statusLabel(item: ResultQuestion) {
 .summary { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; }
 .summary h2 { margin: 0; font-size: 20px; }
 .summary p { margin: 0; color: var(--subtle); }
-.wrong-note { color: #ad4e00; font-weight: 600; }
-.pending-note { color: #7a5b00; }
+.wrong-note { color: var(--warning); font-weight: 600; }
+.pending-note { color: var(--warning); }
 .badge {
-  border: 1px solid #cfdeff; background: #edf3ff; color: #345eab;
+  border: 1px solid var(--chip-line); background: var(--action-soft); color: var(--chip-text);
   border-radius: 999px; padding: 1px 8px; font-size: 12px;
 }
 .result-actions, .row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .result-actions button, .row-actions button {
-  border: 1px solid #bfc8d7; background: #fff; border-radius: 7px; padding: 6px 10px; cursor: pointer;
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 6px 10px; cursor: pointer;
 }
 .result-actions select {
-  padding: 6px 8px; border: 1px solid #bfc8d7; border-radius: 6px; margin-left: 4px;
+  padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 6px; margin-left: 4px;
 }
 .exam-content { display: grid; gap: 12px; min-width: 0; }
 .question {
-  border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: #fff;
+  border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--surface);
   display: grid; gap: 6px; min-width: 0; break-inside: avoid;
 }
 .question header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .question h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
 .tag { font-size: 12px; color: var(--subtle); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
 .status { font-size: 12px; border-radius: 999px; padding: 1px 8px; }
-.status.ok { background: #e7f7f1; color: #0f7a4a; }
-.status.bad { background: #fff1f0; color: #b42318; }
-.status.pending { background: #fff7e6; color: #ad6800; }
-.wrongbook-badge { font-size: 12px; border-radius: 999px; padding: 1px 8px; background: #fff1f0; color: #b42318; }
+.status.ok { background: var(--success-bg); color: var(--success); }
+.status.bad { background: var(--danger-bg); color: var(--danger); }
+.status.pending { background: var(--warning-bg); color: var(--warning); }
+.wrongbook-badge { font-size: 12px; border-radius: 999px; padding: 1px 8px; background: var(--danger-bg); color: var(--danger); }
 .question p { margin: 0; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
 .options { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 2px; }
 .rubric { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
-.ai-note { color: #7a5b00; }
-.explanation { color: #162745; }
+.ai-note { color: var(--warning); }
+.explanation { color: var(--text); }
 .sources { font-size: 13px; display: grid; gap: 3px; overflow-wrap: anywhere; }
 .sources p { margin: 0; }
 .sources a { color: var(--action); }
@@ -193,7 +193,7 @@ function statusLabel(item: ResultQuestion) {
 @media print {
   @page { size: A4; margin: 15mm; }
   .screen-only { display: none !important; }
-  .exam-result { color: #111; }
+  .exam-result { color: var(--text); }
   .exam-content { display: block; font-size: 10pt; }
   .exam-content.two-column { column-count: 2; column-gap: 12mm; }
   .question { border: none; padding: 0; margin: 0 0 10px; break-inside: avoid; }

@@ -69,9 +69,9 @@ h1 { font-size: 28px; margin-bottom: 8px; }
 .compose { display: flex; gap: 12px; align-items: end; margin-bottom: 22px; }
 label { display: grid; gap: 6px; flex: 1; font-size: 14px; font-weight: 600; }
 input {
-  height: 40px; border: 1px solid #cbd6e6; border-radius: 8px; padding: 0 12px; font: inherit; font-weight: 400;
+  height: 40px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 0 12px; font: inherit; font-weight: 400;
 }
-.note-list { list-style: none; padding: 0; margin: 0; background: white; border: 1px solid var(--line); border-radius: 12px; }
+.note-list { list-style: none; padding: 0; margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .note-list li { display: flex; align-items: center; gap: 12px; padding: 0 16px; }
 .note-list li + li { border-top: 1px solid var(--line); }
 .note-list a { flex: 1; min-height: 48px; gap: 8px; }

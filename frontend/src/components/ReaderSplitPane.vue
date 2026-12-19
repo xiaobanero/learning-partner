@@ -118,15 +118,15 @@ onUnmounted(() => window.removeEventListener('resize', measure))
 .text-column, .side-pane { width: auto; min-width: 0; max-width: none; min-height: 0; justify-self: stretch; overflow: hidden; }
 .side-pane {
   display: flex; flex-direction: column;
-  background: white; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
 }
-.separator { cursor: col-resize; background: #d5deec; border-radius: 999px; }
-.separator:focus-visible { outline: 3px solid #2563eb; }
+.separator { cursor: col-resize; background: var(--line); border-radius: 999px; }
+.separator:focus-visible { outline: 3px solid var(--focus); }
 .tablist {
-  position: relative; z-index: 4; background: white;
+  position: relative; z-index: 4; background: var(--surface);
   display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; border-bottom: 1px solid var(--line);
 }
-.tablist button[aria-selected=true] { background: #edf3ff; color: var(--action); font-weight: 600; }
+.tablist button[aria-selected=true] { background: var(--action-soft); color: var(--action); font-weight: 600; }
 .fold { margin-left: auto; }
 .side-pane [role=tabpanel] { padding: 12px 14px; overflow: auto; }
 </style>

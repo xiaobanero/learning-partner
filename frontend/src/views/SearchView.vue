@@ -161,11 +161,11 @@ h1 { font-size: 28px; }
 label { display: grid; gap: 6px; min-width: 0; color: var(--subtle); font-size: 13px; }
 .query { flex: 1 1 280px; }
 input, select {
-  width: 100%; max-width: 100%; min-width: 0; height: 40px; border: 1px solid #cbd6e6;
-  border-radius: 8px; padding: 0 12px; font: inherit; font-size: 14px; color: #162745; background: white;
+  width: 100%; max-width: 100%; min-width: 0; height: 40px; border: 1px solid var(--line-strong);
+  border-radius: 8px; padding: 0 12px; font: inherit; font-size: 14px; color: var(--text); background: var(--surface);
 }
 button[type=submit] {
-  height: 40px; padding: 0 18px; background: var(--action); color: white; border-radius: 8px;
+  height: 40px; padding: 0 18px; background: var(--action); color: var(--on-action); border-radius: 8px;
 }
 .summary, .scope { color: var(--subtle); margin: 0 0 2px; overflow-wrap: anywhere; }
 .ask { margin-top: 16px; color: var(--subtle); }

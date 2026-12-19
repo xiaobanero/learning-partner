@@ -36,7 +36,7 @@ onUnmounted(()=>window.removeEventListener('focus',sync))
 <style scoped>
 .library { display:flex; align-items:center; position:relative; min-width:0; color:var(--action); }
 select {
-  appearance:none; background:#f4f7ff; border:1px solid #dfe8fb; color:#274f9c;
+  appearance:none; background:var(--action-soft); border:1px solid var(--chip-line); color:var(--chip-text);
   font:inherit; font-size:14px; height:36px; padding:0 30px 0 37px; border-radius:8px;
   width:clamp(154px,14vw,215px); min-width:0; text-overflow:ellipsis; cursor:pointer;
 }

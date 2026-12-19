@@ -36,7 +36,7 @@ function note() {
 
 <style scoped>
 .selection-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.selection-actions p { flex-basis: 100%; color: #a43117; margin: 0; }
-button { border: 1px solid var(--line); background: white; border-radius: 8px; padding: 6px 10px; }
+.selection-actions p { flex-basis: 100%; color: var(--danger); margin: 0; }
+button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 10px; }
 button:disabled { opacity: .55; }
 </style>
