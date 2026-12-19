@@ -1,6 +1,6 @@
 # 阶段 26 · 总体验收与交付收尾
 
-**Status:** Not Started
+**Status:** In Progress
 
 **手动验收** · 待确认
 
