@@ -131,7 +131,8 @@ def test_empty_library_no_plan_and_placeholder_feature_status(client):
     assert empty["plans"] == {"count": 0, "has_plan": False}
     assert empty["errors"] == {}
     assert empty["features"]["backup"]["state"] == "unconfigured"
-    assert empty["features"]["backup"]["label"] == "待开发 · 阶段 24"
+    assert empty["features"]["backup"]["label"] == "尚未备份"
+    assert empty["features"]["backup"]["href"] == "/settings/data"
     assert empty["features"]["wechat"]["state"] == "pending"
     assert empty["features"]["wechat"]["label"] == "待开发 · 阶段 25"
     assert "service" in empty

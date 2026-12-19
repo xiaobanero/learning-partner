@@ -131,6 +131,41 @@ export interface OwnershipRow {
   verified_at: string | null
 }
 
+
+export type BackupKind = 'scheduled' | 'manual' | 'pre-restore'
+
+export interface BackupJobView extends ExportJob {
+  kind: BackupKind
+  plan_date: string | null
+  directory: string | null
+  duration_ms: number | null
+  downloadable: boolean
+}
+
+export interface BackupSchedule {
+  enabled: boolean
+  time: string
+  timezone: string
+  effective_timezone: string
+  path: string
+  directory: string
+  retention: number
+  max_size_bytes: number
+  last_scheduled_date: string | null
+  next_run_at: string | null
+  last_backup: BackupJobView | null
+  disk: { free_bytes: number; total_bytes: number; backup_bytes: number }
+}
+
+export interface BackupSchedulePatch {
+  enabled?: boolean
+  time?: string
+  timezone?: string
+  path?: string
+  retention?: number
+  max_size_bytes?: number
+}
+
 async function readJson<T>(response: Response): Promise<T> {
   let body: { code?: number; message?: string; data?: T }
   try {
@@ -204,4 +239,61 @@ export async function verifyOwnership(id: string, verified: boolean): Promise<{ 
     body: JSON.stringify({ verified }),
   })
   return readJson<{ id: string; status: string }>(response)
+}
+
+export async function readBackupSchedule(): Promise<BackupSchedule> {
+  const response = await fetch('/api/v1/backups/schedule', { cache: 'no-store' })
+  return readJson<BackupSchedule>(response)
+}
+
+export async function saveBackupSchedule(patch: BackupSchedulePatch): Promise<BackupSchedule> {
+  const response = await fetch('/api/v1/backups/schedule', {
+    method: 'PUT',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+    body: JSON.stringify(patch),
+  })
+  return readJson<BackupSchedule>(response)
+}
+
+export async function listBackups(): Promise<BackupJobView[]> {
+  const response = await fetch('/api/v1/backups', { cache: 'no-store' })
+  return readJson<BackupJobView[]>(response)
+}
+
+export async function startManualBackup(): Promise<BackupJobView> {
+  const response = await fetch('/api/v1/backups/run', {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+  })
+  return readJson<BackupJobView>(response)
+}
+
+export async function readBackupJob(id: string): Promise<BackupJobView> {
+  const response = await fetch(`/api/v1/backups/${encodeURIComponent(id)}`, { cache: 'no-store' })
+  return readJson<BackupJobView>(response)
+}
+
+export function downloadBackupUrl(id: string) {
+  return `/api/v1/backups/${encodeURIComponent(id)}/download`
+}
+
+export async function deleteBackup(id: string): Promise<{ id: string; deleted: boolean }> {
+  const response = await fetch(`/api/v1/backups/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    cache: 'no-store',
+    headers: csrfHeaders(),
+  })
+  return readJson<{ id: string; deleted: boolean }>(response)
+}
+
+export async function restoreBackup(id: string, confirm: string): Promise<RestoreJob> {
+  const response = await fetch(`/api/v1/backups/${encodeURIComponent(id)}/restore`, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+    body: JSON.stringify({ confirm }),
+  })
+  return readJson<RestoreJob>(response)
 }

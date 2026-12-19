@@ -79,7 +79,7 @@ function makeTask(overrides: Record<string, unknown>) {
 }
 
 const features = {
-  backup: { state: 'unconfigured', label: '待开发 · 阶段 24' },
+  backup: { state: 'success', label: '备份成功', href: '/settings/data' },
   wechat: { state: 'pending', label: '待开发 · 阶段 25' },
 }
 
@@ -282,7 +282,7 @@ test('admin dashboard shows tasks, stats, failed ingestion retry, review links, 
   await expect(page.getByRole('region', { name: '待复习' })).toContainText('错 3 次')
   await expect(page.getByRole('region', { name: '服务状态' })).toContainText('大模型与向量模型均已通过自检')
   await expect(page.getByRole('region', { name: '服务状态' })).toContainText('失败入库 1 条')
-  await expect(page.getByRole('region', { name: '功能状态' })).toContainText('待开发 · 阶段 24')
+  await expect(page.getByRole('region', { name: '功能状态' })).toContainText('备份成功')
   await expect(page.getByRole('region', { name: '功能状态' })).toContainText('待开发 · 阶段 25')
 
   const overviewRequest = requests.find(item => item.path === '/api/v1/stats/overview')
@@ -380,7 +380,7 @@ test('member never sees admin service health, and empty or failed blocks stay ac
   const pageText = await page.locator('main').innerText()
   expect(pageText).not.toContain('大模型与向量模型')
   expect(pageText).not.toContain('失败入库')
-  expect(pageText).toContain('待开发 · 阶段 24')
+  expect(pageText).toContain('备份成功')
   expect(pageText).toContain('待开发 · 阶段 25')
   expect(requests.some(item => item.path === '/api/v1/settings')).toBe(false)
 

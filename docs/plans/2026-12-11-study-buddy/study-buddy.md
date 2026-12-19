@@ -267,6 +267,7 @@
 **Status:** In Progress
 **需求对应** · F-18
 **手动验收** · 待确认
+**技术验收** · 2026-12-19 后端 343 项、前端单测 90 项、Playwright 68 项通过。手动验收待确认。[记录](phase-24-scheduled-backups.md#验收记录)
 
 ### Phase 25: 微信助手
 **File:** [phase-25-wechat.md](phase-25-wechat.md)

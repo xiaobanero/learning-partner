@@ -15,7 +15,6 @@ WRONG_LIMIT = 5
 FAILED_LIMIT = 5
 BLOCK_ERROR = "该区块暂时不可用，请稍后重试"
 FEATURES = {
-    "backup": {"state": "unconfigured", "label": "待开发 · 阶段 24"},
     "wechat": {"state": "pending", "label": "待开发 · 阶段 25"},
 }
 
@@ -300,6 +299,19 @@ class Dashboard:
             "failed_ingestions": {"count": total_rows[0]["n"], "items": failed_items},
         }
 
+    async def _backup_feature(self):
+        try:
+            return await self.state.backup_scheduler.feature_status()
+        except Exception:  # noqa: BLE001 - status failure never blocks dashboard
+            return {
+                "state": "unavailable",
+                "label": "备份状态暂不可用",
+                "href": "/settings/data",
+                "last_backup_at": None,
+                "last_status": None,
+                "last_error": None,
+            }
+
     async def overview(self, actor, kb_id=None):
         try:
             if not await self.state.db.ready():
@@ -350,6 +362,9 @@ class Dashboard:
             else:
                 state = "ok"
 
+        features = {"backup": await self._backup_feature(), **{
+            name: dict(value) for name, value in FEATURES.items()
+        }}
         payload = {
             "state": state,
             "timezone": zone_name,
@@ -364,7 +379,7 @@ class Dashboard:
             "plans": task_block["plans"],
             "recent_documents": recent,
             "wrongbook": wrongbook,
-            "features": {name: dict(value) for name, value in FEATURES.items()},
+            "features": features,
             "errors": errors,
         }
         if actor.role == "admin":

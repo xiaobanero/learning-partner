@@ -166,7 +166,8 @@ class BackupService:
         finally:
             shutil.rmtree(work, ignore_errors=True)
 
-    async def _build(self, job_id, scope, kb_id, work: Path):
+    async def _build(self, job_id, scope, kb_id, work: Path, destination_dir=None,
+                     filename=None):
         work.mkdir(parents=True, exist_ok=True)
         snapshot_path = work / "snapshot.db"
         await self._update(
@@ -299,10 +300,13 @@ class BackupService:
         with zipfile.ZipFile(package, "a", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("manifest.json", manifest_bytes)
 
-        local = timezone.to_local(timezone.now_utc(), zone)
-        label = "full" if scope == "full" else f"kb-{kb_id}"
-        filename = f"study-buddy-backup-{local.strftime('%Y%m%d-%H%M')}-{label}.zip"
-        destination_dir = self.data / "exports" / job_id
+        if destination_dir is None:
+            destination_dir = self.data / "exports" / job_id
+        if filename is None:
+            local = timezone.to_local(timezone.now_utc(), zone)
+            label = "full" if scope == "full" else f"kb-{kb_id}"
+            filename = f"study-buddy-backup-{local.strftime('%Y%m%d-%H%M')}-{label}.zip"
+        destination_dir = Path(destination_dir)
         destination_dir.mkdir(parents=True, exist_ok=True)
         destination = destination_dir / filename
         await asyncio.to_thread(shutil.move, str(package), str(destination))

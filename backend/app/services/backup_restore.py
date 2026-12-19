@@ -444,78 +444,113 @@ class BackupRestore:
             package_path.write_bytes(payload)
             if package_path.stat().st_size != len(payload):
                 raise RestoreError(500, "备份包写入不完整")
-            manifest, info = await asyncio.to_thread(
-                extract_and_validate, package_path, package_dir / "extract"
+            return await self._preflight_existing(
+                actor, safe_name, restore_id, package_dir, package_path
             )
-            conflicts = []
-            target_rows = await self.db.conn.execute_fetchall(
-                "SELECT id, name FROM kb WHERE deleted_at IS NULL"
-            )
-            target_by_name = {row[1]: row[0] for row in target_rows}
-            target_usernames = {
-                row[0] for row in await self.db.conn.execute_fetchall(
-                    "SELECT username FROM app_user"
-                )
-            }
-            for item in info["kbs"]:
-                existing = target_by_name.get(item["name"])
-                if existing:
-                    conflicts.append({
-                        "source_kb_id": item["id"],
-                        "name": item["name"],
-                        "target_kb_id": existing,
-                    })
-            accounts = []
-            for row in await self._source_accounts(package_dir / "extract" / "app.db"):
-                if row["role"] == "admin":
-                    continue
-                accounts.append({
-                    "source_username": row["username"],
-                    "source_role": row["role"],
-                    "target_exists": row["username"] in target_usernames,
-                })
-            summary = {
-                key: manifest.get(key)
-                for key in (
-                    "format", "version", "app_version", "schema_version", "exported_at",
-                    "timezone", "scope", "kb_ids", "kbs", "counts", "excluded", "source_grants",
-                )
-            }
-            summary["files"] = len(manifest["files"])
-            preview = {
-                "manifest": summary,
-                "conflicts": conflicts,
-                "accounts": accounts,
-                "options": ["new", "overwrite", "skip"],
-                "pre_import_required": bool(conflicts),
-                "excluded": manifest.get("excluded", {}),
-            }
-            stamp = timezone.timestamp()
-            record = {
-                "id": restore_id,
-                "filename": safe_name,
-                "status": "preflight",
-                "package_dir": str(package_dir),
-                "created_by": actor.id,
-                "created_at": stamp,
-                "updated_at": stamp,
-            }
-
-            async def insert(conn):
-                await repo.insert_restore_job(conn, record)
-                await repo.update_restore_job(conn, restore_id, report=preview)
-
-            await self.db.write(insert)
-            return {
-                "id": restore_id,
-                "token": restore_id,
-                "filename": safe_name,
-                "status": "preflight",
-                **preview,
-            }
         except Exception:
             shutil.rmtree(package_dir, ignore_errors=True)
             raise
+
+    async def preflight_file(self, actor, filename: str, source_path: Path):
+        source_path = Path(source_path)
+        try:
+            size = source_path.stat().st_size
+        except OSError:
+            raise RestoreError(404, "备份文件不存在") from None
+        if size > MAX_PACKAGE_BYTES:
+            raise RestoreError(413, "备份包过大")
+        if size <= 0:
+            raise RestoreError(422, "备份包为空")
+        safe_name = (
+            Path(str(filename or source_path.name or "backup.zip")).name[:200] or "backup.zip"
+        )
+        restore_id = uuid4().hex
+        package_dir = self._package_dir(restore_id)
+        package_dir.mkdir(parents=True, exist_ok=True)
+        package_path = package_dir / "package.zip"
+        try:
+            await asyncio.to_thread(shutil.copyfile, source_path, package_path)
+            if package_path.stat().st_size != size:
+                raise RestoreError(500, "备份包写入不完整")
+            return await self._preflight_existing(
+                actor, safe_name, restore_id, package_dir, package_path
+            )
+        except Exception:
+            shutil.rmtree(package_dir, ignore_errors=True)
+            raise
+
+    async def _preflight_existing(
+        self, actor, safe_name: str, restore_id: str, package_dir: Path, package_path: Path
+    ):
+        manifest, info = await asyncio.to_thread(
+            extract_and_validate, package_path, package_dir / "extract"
+        )
+        conflicts = []
+        target_rows = await self.db.conn.execute_fetchall(
+            "SELECT id, name FROM kb WHERE deleted_at IS NULL"
+        )
+        target_by_name = {row[1]: row[0] for row in target_rows}
+        target_usernames = {
+            row[0] for row in await self.db.conn.execute_fetchall(
+                "SELECT username FROM app_user"
+            )
+        }
+        for item in info["kbs"]:
+            existing = target_by_name.get(item["name"])
+            if existing:
+                conflicts.append({
+                    "source_kb_id": item["id"],
+                    "name": item["name"],
+                    "target_kb_id": existing,
+                })
+        accounts = []
+        for row in await self._source_accounts(package_dir / "extract" / "app.db"):
+            if row["role"] == "admin":
+                continue
+            accounts.append({
+                "source_username": row["username"],
+                "source_role": row["role"],
+                "target_exists": row["username"] in target_usernames,
+            })
+        summary = {
+            key: manifest.get(key)
+            for key in (
+                "format", "version", "app_version", "schema_version", "exported_at",
+                "timezone", "scope", "kb_ids", "kbs", "counts", "excluded", "source_grants",
+            )
+        }
+        summary["files"] = len(manifest["files"])
+        preview = {
+            "manifest": summary,
+            "conflicts": conflicts,
+            "accounts": accounts,
+            "options": ["new", "overwrite", "skip"],
+            "pre_import_required": bool(conflicts),
+            "excluded": manifest.get("excluded", {}),
+        }
+        stamp = timezone.timestamp()
+        record = {
+            "id": restore_id,
+            "filename": safe_name,
+            "status": "preflight",
+            "package_dir": str(package_dir),
+            "created_by": actor.id,
+            "created_at": stamp,
+            "updated_at": stamp,
+        }
+
+        async def insert(conn):
+            await repo.insert_restore_job(conn, record)
+            await repo.update_restore_job(conn, restore_id, report=preview)
+
+        await self.db.write(insert)
+        return {
+            "id": restore_id,
+            "token": restore_id,
+            "filename": safe_name,
+            "status": "preflight",
+            **preview,
+        }
 
     async def _source_accounts(self, db_path: Path):
         def read():
@@ -539,7 +574,8 @@ class BackupRestore:
                 return candidate
             counter += 1
 
-    async def commit(self, actor, token: str, mode: str, confirm: bool):
+    async def commit(self, actor, token: str, mode: str, confirm: bool,
+                     pre_import_backup: str | None = None):
         if not isinstance(token, str) or not token:
             raise RestoreError(422, "请先上传并预检备份包")
         if mode not in {"new", "overwrite", "skip"}:
@@ -605,8 +641,14 @@ class BackupRestore:
                 })
         if any_overwrite and not confirm:
             raise RestoreError(409, "覆盖同名库需要确认")
+        if pre_import_backup is not None and (
+            not isinstance(pre_import_backup, str) or not pre_import_backup
+        ):
+            raise RestoreError(422, "恢复前副本无效")
         report_pre_import = None
-        if any_overwrite:
+        if pre_import_backup:
+            report_pre_import = pre_import_backup
+        elif any_overwrite:
             report_pre_import = await self._create_pre_import_backup(actor, token, job)
         included = [entry for entry in actions if entry["action"] != "skip"]
         include_skills = manifest["scope"] == "full" and bool(included)

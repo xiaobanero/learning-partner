@@ -36,6 +36,12 @@ export interface DashboardWrongItem {
 export interface DashboardFeatureStatus {
   state: string
   label: string
+  href?: string
+  last_backup_at?: string | null
+  last_status?: string | null
+  last_error?: string | null
+  last_kind?: string | null
+  auto_enabled?: boolean
 }
 
 export interface DashboardService {

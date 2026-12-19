@@ -280,6 +280,7 @@ def job_from_row(row):
             manifest = None
     return {
         "id": row["id"],
+        "kind": row.get("kind") or "export",
         "scope": row["scope"],
         "kb_id": row["kb_id"],
         "status": row["status"],
@@ -297,11 +298,12 @@ def job_from_row(row):
 async def insert_job(conn, job):
     await conn.execute(
         """INSERT INTO backup_job
-           (id, scope, kb_id, status, progress, stage, created_by, created_at, updated_at)
-           VALUES (?,?,?,?,?,?,?,?,?)""",
+           (id, kind, scope, kb_id, status, progress, stage, created_by, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?)""",
         (
-            job["id"], job["scope"], job["kb_id"], job["status"], job["progress"],
-            job["stage"], job["created_by"], job["created_at"], job["updated_at"],
+            job["id"], job.get("kind", "export"), job["scope"], job["kb_id"], job["status"],
+            job["progress"], job["stage"], job["created_by"], job["created_at"],
+            job["updated_at"],
         ),
     )
 
@@ -327,14 +329,35 @@ async def read_job(conn, job_id):
     return job_from_row(dict(zip(columns, row, strict=True)))
 
 
-async def list_jobs(conn, limit=30):
+async def list_jobs(conn, limit=30, kind="export"):
     cursor = await conn.execute(
-        "SELECT * FROM backup_job ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,)
+        """SELECT * FROM backup_job WHERE kind=?
+           ORDER BY created_at DESC, rowid DESC LIMIT ?""",
+        (kind, limit),
     )
     columns = [item[0] for item in cursor.description]
     rows = await cursor.fetchall()
     await cursor.close()
     return [job_from_row(dict(zip(columns, row, strict=True))) for row in rows]
+
+
+BACKUP_KINDS = ("scheduled", "manual", "pre-restore")
+
+
+async def list_backup_jobs(conn, limit=100):
+    cursor = await conn.execute(
+        """SELECT * FROM backup_job WHERE kind IN (?,?,?)
+           ORDER BY created_at DESC, rowid DESC LIMIT ?""",
+        (*BACKUP_KINDS, limit),
+    )
+    columns = [item[0] for item in cursor.description]
+    rows = await cursor.fetchall()
+    await cursor.close()
+    return [job_from_row(dict(zip(columns, row, strict=True))) for row in rows]
+
+
+async def delete_job(conn, job_id):
+    await conn.execute("DELETE FROM backup_job WHERE id=?", (job_id,))
 
 
 def restore_job_from_row(row):

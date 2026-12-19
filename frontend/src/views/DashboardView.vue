@@ -58,6 +58,15 @@ function statusLabel(doc: DashboardDocument) {
   return STATUS_LABEL[doc.status] || doc.status
 }
 
+function featureTime(value?: string | null) {
+  if (!value) return ''
+  const moment = new Date(value)
+  if (Number.isNaN(moment.getTime())) return value
+  return moment.toLocaleString('zh-CN', {
+    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+  })
+}
+
 async function fetchOverview(options: { clear?: boolean } = {}) {
   const currentTicket = ++ticket
   const key = scopeKey.value
@@ -286,10 +295,26 @@ watch(
 
             <section v-if="features" class="panel status-card" aria-label="功能状态">
               <h2>功能状态</h2>
-              <p class="feature-row">
+              <div class="feature-row">
                 <span>备份</span>
-                <span class="feature-state">{{ features.backup.label }}</span>
-              </p>
+                <span class="feature-state" :class="features.backup.state">{{ features.backup.label }}</span>
+              </div>
+              <div v-if="features.backup.state === 'failed'" class="backup-failure">
+                <p v-if="features.backup.last_error" class="backup-error">{{ features.backup.last_error }}</p>
+                <p v-if="features.backup.last_backup_at" class="meta">
+                  最近备份 {{ featureTime(features.backup.last_backup_at) }}
+                </p>
+                <RouterLink :to="features.backup.href || '/settings/data'" class="failure-link">
+                  查看失败原因
+                </RouterLink>
+              </div>
+              <div v-else class="feature-row backup-ok">
+                <span class="meta">
+                  {{ features.backup.last_backup_at
+                    ? `最近备份 ${featureTime(features.backup.last_backup_at)}` : '暂无备份记录' }}
+                </span>
+                <RouterLink :to="features.backup.href || '/settings/data'">备份设置</RouterLink>
+              </div>
               <p class="feature-row">
                 <span>微信</span>
                 <span class="feature-state">{{ features.wechat.label }}</span>
@@ -377,8 +402,25 @@ dl div { display: flex; justify-content: space-between; gap: 8px; font-size: 13p
 dt { color: var(--text-muted); }
 dd { margin: 0; color: var(--text); }
 .failed-list li { display: grid; gap: 2px; font-size: 13px; overflow-wrap: anywhere; }
-.feature-row { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 13px; }
+.feature-row { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 13px; align-items: center; }
 .feature-state { color: var(--text-muted); }
+.feature-state.success {
+  color: var(--success); background: var(--success-bg); border-radius: 999px; padding: 2px 9px;
+  font-size: 12px;
+}
+.feature-state.failed {
+  color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger-line);
+  border-radius: 999px; padding: 2px 9px; font-size: 12px;
+}
+.feature-state.running { color: var(--warning); background: var(--warning-bg); border-radius: 999px; padding: 2px 9px; font-size: 12px; }
+.backup-failure {
+  display: grid; gap: 6px; border: 1px solid var(--danger-line); background: var(--danger-bg);
+  border-radius: 8px; padding: 8px 10px;
+}
+.backup-error { margin: 0; color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
+.failure-link { color: var(--danger); font-weight: 600; font-size: 13px; }
+.backup-ok { align-items: center; }
+.backup-ok .meta { overflow-wrap: anywhere; }
 @media (max-width: 1100px) {
   .dash-grid { grid-template-columns: minmax(0, 1fr); }
   .side-status { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }

@@ -15,6 +15,7 @@ from .api.csrf import CsrfGuard
 from .api.deps import resolve
 from .api.v1 import (
     auth,
+    backups,
     bank,
     doc_groups,
     docs,
@@ -51,6 +52,7 @@ from .services.access import Access, AccessDenied
 from .services.auth import Auth, AuthError
 from .services.backup import BackupError, BackupService
 from .services.backup_restore import BackupRestore, RestoreError
+from .services.backup_scheduler import BackupScheduler
 from .services.dashboard import Dashboard, DashboardError
 from .services.document_versions import DocumentVersions
 from .services.documents import DocumentError, Documents
@@ -101,6 +103,7 @@ def create_app(static: Path | None = None) -> FastAPI:
                 app.state.documents = Documents(data, app.state.settings, app.state.access)
                 app.state.backup = BackupService(app.state)
                 app.state.backup_restore = BackupRestore(app.state)
+                app.state.backup_scheduler = BackupScheduler(app.state)
                 app.state.versions = DocumentVersions(app.state)
                 app.state.recycle = Recycle(app.state)
                 app.state.lifecycle = LifecycleJobs(app.state)
@@ -125,9 +128,11 @@ def create_app(static: Path | None = None) -> FastAPI:
                 await app.state.documents.recover()
                 await app.state.backup_restore.recover()
                 app.state.lifecycle.start()
+                await app.state.backup_scheduler.start()
                 try:
                     yield
                 finally:
+                    await app.state.backup_scheduler.stop()
                     await app.state.lifecycle.stop()
                     await app.state.documents.stop_workers()
             finally:
@@ -161,6 +166,7 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.include_router(members.router)
     app.include_router(settings.router)
     app.include_router(export.router)
+    app.include_router(backups.router)
     app.include_router(kb.router)
     app.include_router(docs.router)
     app.include_router(doc_groups.router)

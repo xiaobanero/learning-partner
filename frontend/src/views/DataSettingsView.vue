@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArchiveRestore, Download, HardDriveDownload, ShieldCheck } from 'lucide-vue-next'
 import BackupImportDialog from '../components/BackupImportDialog.vue'
+import ScheduledBackupsPanel from '../components/ScheduledBackupsPanel.vue'
 import { requestLibraries, type Library } from '../api/libraries'
 import { reindexLibrary } from '../api/documents'
 import {
@@ -165,6 +166,10 @@ function closeDialog() {
   notice.value = ''
 }
 
+async function handleRestored() {
+  try { libraries.value = await requestLibraries() } catch { /* 保留当前库列表 */ }
+}
+
 onMounted(load)
 onUnmounted(() => {
   for (const timer of timers) window.clearTimeout(timer)
@@ -185,6 +190,7 @@ onUnmounted(() => {
     <p v-else-if="auth.ready && !auth.isAdmin" role="alert">没有操作权限。仅管理员可以导入或导出数据。</p>
     <template v-else-if="auth.ready">
       <p v-if="error" role="alert">{{ error }}</p>
+      <ScheduledBackupsPanel @restored="handleRestored" />
       <section class="panel" aria-labelledby="export-heading">
         <div class="panel-title">
           <span class="icon"><HardDriveDownload /></span>
