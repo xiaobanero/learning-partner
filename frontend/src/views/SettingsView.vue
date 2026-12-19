@@ -81,6 +81,11 @@ async function saveOptions() {
       return
     }
   }
+  const threshold = Number(system.value.mastery_threshold)
+  if (!Number.isInteger(threshold) || threshold < 1 || threshold > 10) {
+    error.value = '连对次数应为 1–10 的整数'
+    return
+  }
   saving.value = true
   try {
     const patch = advanced.value ? { retrieval: retrieval.value } : { system: system.value }
@@ -132,7 +137,7 @@ onMounted(async () => {
       <ModelSettingsForm v-for="service in services" :key="service"
         v-show="tab === (service === 'tavily' ? '联网' : '模型')"
         :service="service" :saved="saved[service]" @saved="saved=$event" />
-      <form v-if="advanced || tab==='系统'" class="settings-card" @submit.prevent="saveOptions">
+      <form v-if="advanced || tab==='系统'" class="settings-card" novalidate @submit.prevent="saveOptions">
         <fieldset :disabled="saving">
           <template v-if="advanced">
             <div class="group-title">
@@ -163,6 +168,9 @@ onMounted(async () => {
               </select></label>
               <label>上传大小上限（MB）<input v-model.number="system.upload_limit_mb" type="number" min="1" required /></label>
               <label class="check"><input type="checkbox" v-model="system.suggest_tags" />使用模型补充标签</label>
+              <label>错题掌握所需连对次数
+                <input v-model.number="system.mastery_threshold" type="number" min="1" max="10" required aria-label="错题掌握所需连对次数" />
+              </label>
             </div>
             <p class="hint">当前时区 {{ saved.system.timezone }} · 主题切换将在阶段 20 开放</p>
           </template>

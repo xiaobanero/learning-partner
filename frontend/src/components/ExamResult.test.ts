@@ -182,6 +182,30 @@ test('graded result shows rubric reasons, AI note, answers, sources and export a
   expect(html).toContain('&lt;script&gt;')
 })
 
+test('wrong answers show wrongbook inclusion status and retry wrong action', async () => {
+  const result = {
+    id: 'a1',
+    exam_id: 'e1',
+    title: '阶段验收卷',
+    status: 'submitted',
+    score: 0,
+    max_score: 1,
+    include_explanation: true,
+    wrong_count: 1,
+    pending_count: 0,
+    questions: [singleQuestion()],
+  }
+  const html = await renderExam({ result })
+  expect(html).toContain('1 题已加入错题本')
+  expect(html).toContain('已收录错题本')
+  expect(html).toContain('重做错题')
+  const pending = await renderExam({
+    result: { ...result, wrong_count: 0, score: 1, questions: [pendingShort] },
+  })
+  expect(pending).not.toContain('重做错题')
+  expect(pending).not.toContain('已收录错题本')
+})
+
 test('error state shows the message without leaking result content', async () => {
   const html = await renderExam({
     error: '没有操作权限',

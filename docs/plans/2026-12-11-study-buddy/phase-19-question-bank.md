@@ -18,29 +18,31 @@
 
 **Files:** `backend/app/services/question_bank.py`、`backend/app/api/v1/bank.py`、`backend/app/cli.py`、`backend/tests/test_question_bank.py`
 
-- [ ] 实现题库检索、筛选、分页、单题和批量增删改难度、JSON 导入/导出。导入以本人范围的 stem+answer 哈希去重并逐条校验；删除后历史作答仍用快照。
-- [ ] 接入前阶段示例库的 5 道固定题和 seed 的 20 道演示题，验证已有题可进入题库和用于复练。来源可跳阅读器，模板失败给出行号或题键。
+- [x] 实现题库检索、筛选、分页、单题和批量增删改难度、JSON 导入/导出。导入以本人范围的 stem+answer 哈希去重并逐条校验；删除后历史作答仍用快照。
+- [x] 接入前阶段示例库的 5 道固定题和 seed 的 20 道演示题，验证已有题可进入题库和用于复练。来源可跳阅读器，模板失败给出行号或题键。
 
 ### 19.2 归档错题并实现复练反馈
 
-**Files:** `backend/app/db/migrations/0015_wrongbook.sql`、`backend/app/services/wrongbook.py`、`backend/app/api/v1/wrongbook.py`、`backend/tests/test_wrongbook.py`、`frontend/src/views/SettingsView.vue`、`backend/app/services/settings.py`
+**Files:** `backend/app/db/migrations/0016_wrongbook.sql`、`backend/app/services/wrongbook.py`、`backend/app/api/v1/wrongbook.py`、`backend/tests/test_wrongbook.py`、`frontend/src/views/SettingsView.vue`、`backend/app/services/settings.py`
 
-- [ ] 复用阶段 18 的错题记录和归档服务，按拥有者、库、题目聚合。扩展复练后更新连续正确次数所需的索引和业务接口。重复错累加，答错清零连续正确。连续答对两次标记 mastered，可设置阈值；剔除时状态为 removed。
-- [ ] 复练按错次倒序、最近答错时间顺序选题。正确率按库/题型统计，薄弱知识点按标签前十。测试复练失败、重复提交、原题删除、无权历史和恢复授权。
-- [ ] 连续正确次数从成功提交的不同作答记录计算，同一作答重发不增加次数。题库 JSON 导入重新验证引用的库范围和拥有者，引用无效的行标记原因；导出与错题统计逐条应用来源库授权。
-- [ ] 强制按 wrong_count 降序、last_wrong_at 升序。removed 不参与复练，mastered 不再排入活跃错题。阈值由设置页维护。补齐题目标签与掌握状态迁移，验证迁移不重置阶段 18 的答错次数。
+**迁移编号说明** · 阶段 18 已使用 `0015_quiz.sql`，现有数据库版本为 15。题库标签、错题复练与掌握状态使用 `0016_wrongbook.sql` 升至版本 16，避免覆盖已签收迁移。
+
+- [x] 复用阶段 18 的错题记录和归档服务，按拥有者、库、题目聚合。扩展复练后更新连续正确次数所需的索引和业务接口。重复错累加，答错清零连续正确。连续答对两次标记 mastered，可设置阈值；剔除时状态为 removed。
+- [x] 复练按错次倒序、最近答错时间顺序选题。正确率按库/题型统计，薄弱知识点按标签前十。测试复练失败、重复提交、原题删除、无权历史和恢复授权。
+- [x] 连续正确次数从成功提交的不同作答记录计算，同一作答重发不增加次数。题库 JSON 导入重新验证引用的库范围和拥有者，引用无效的行标记原因；导出与错题统计逐条应用来源库授权。
+- [x] 强制按 wrong_count 降序、last_wrong_at 升序。removed 不参与复练，mastered 不再排入活跃错题。阈值由设置页维护。补齐题目标签与掌握状态迁移，验证迁移不重置阶段 18 的答错次数。
 
 ### 19.3 交付题库管理与错题操作
 
 **Files:** `frontend/src/views/QuestionBankView.vue`、`frontend/src/views/WrongBookView.vue`、`frontend/src/components/ExamResult.vue`、`frontend/e2e/phase-19.spec.ts`
 
-- [ ] 按 §8.11–8.12 交付筛选、详情、批量动作与导出预检、答错次数、剔除、重练、掌握徽标。试卷页的判分结果显示错题收录状态。
-- [ ] 任何动作均以个人归属和库授权为准。验收确认删除题库题目与移出错题是独立动作。
+- [x] 按 §8.11–8.12 交付筛选、详情、批量动作与导出预检、答错次数、剔除、重练、掌握徽标。试卷页的判分结果显示错题收录状态。
+- [x] 任何动作均以个人归属和库授权为准。验收确认删除题库题目与移出错题是独立动作。
 
 ## 自动验证
 
-- [ ] `python -m pytest backend/tests/test_question_bank.py backend/tests/test_wrongbook.py`。预期题库导入去重、错题聚合及重练通过。
-- [ ] `npm --prefix frontend run e2e -- e2e/phase-19.spec.ts`。预期个人题库、错题收录及连续两次答对通过。
+- [x] `python -m pytest backend/tests/test_question_bank.py backend/tests/test_wrongbook.py`。预期题库导入去重、错题聚合及重练通过。
+- [x] `npm --prefix frontend run e2e -- e2e/phase-19.spec.ts`。预期个人题库、错题收录及连续两次答对通过。
 
 本阶段结束时，再执行[索引中的公共回归命令](study-buddy.md#公共验证命令)。
 
@@ -61,8 +63,12 @@
 
 ## Phase Completion Checklist
 
-- [ ] 19.1、19.2、19.3 逐项留存失败与通过证据或约定的替代检查。定向测试和[公共回归](study-buddy.md#公共验证命令)通过。
+- [x] 19.1、19.2、19.3 逐项留存失败与通过证据或约定的替代检查。定向测试和[公共回归](study-buddy.md#公共验证命令)通过。
 - [ ] 复现本页操作与异常路径，核对回退方式，记录实际环境、版本、证据和[联动项](study-buddy.md#跨阶段联动验收)。
 - [ ] 用户手动确认通过后，按[签收规则](study-buddy.md#执行和手动确认)同步本页和索引。
 
-**验收记录** · 尚未验收。执行时按[记录格式](study-buddy.md#验收环境与记录)追加，保留失败和复测历史。
+## 验收记录
+
+| 日期与验收人 | 应用版本与环境 | 角色、样本和步骤编号 | 预期与实测 | 证据位置 | 结论与复测 |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-19，开发复核 | Windows 10；项目虚拟环境 Python 3.12.13；Node 24.16.0；Playwright 使用本地替身模型。基线 `248d96b`。迁移 0016 为题目增加 `tags`、为错题增加 `mastered_at`、新增 `wrong_book_review`，数据库版本为 16 | 19.1–19.3 自动测试。题库筛选分页与批量动作、JSON 逐行校验去重与导出、示例题与 seed 演示题、删除后历史快照、错题聚合与严格排序、复练新建作答、连对阈值掌握、同作答重复提交不重复计数、剔除与删除原题、统计与薄弱标签、多库撤权恢复 | 题库与错题定向测试 12 项通过；Ruff 通过；后端共 282 项通过；前端单测 24 文件 70 项通过；前端构建通过；阶段 19 Playwright 4 项通过；全量 Playwright 50 项通过。迁移不重置阶段 18 答错次数；设置页阈值 1–10 默认 2；题库、统计、导出与复练逐条复核来源库授权 | 本机命令输出与 `frontend/e2e/phase-19.spec.ts` | 自动检查通过。真实环境题库导入重复 JSON、错题两次答错计数、连对两次掌握、剔除与删除原题历史可读、1440/768 页面、同一作答重复提交与新作答再答对、多库撤权隐藏留待手动验收。阶段 21 复用错题数据做路径排程；E2E 使用接口 mock 覆盖新增交互，真实后端链路由 pytest 覆盖 |

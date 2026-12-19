@@ -51,6 +51,7 @@ class Database:
                 "0013_graph_edit.sql",
                 "0014_mindmap.sql",
                 "0015_quiz.sql",
+                "0016_wrongbook.sql",
             )
             if not 0 <= version <= len(migrations):
                 raise RuntimeError(f"Unsupported schema version: {version}")

@@ -14,6 +14,7 @@ from .api.csrf import CsrfGuard
 from .api.deps import resolve
 from .api.v1 import (
     auth,
+    bank,
     doc_groups,
     docs,
     explain,
@@ -32,6 +33,7 @@ from .api.v1 import (
     settings,
     skills,
     tags,
+    wrongbook,
 )
 from .core.clock import Clock
 from .core.config import APP_DIR, access_mode, data_directory, public_base_url
@@ -56,8 +58,10 @@ from .services.notes import NoteError, Notes
 from .services.onboarding import Onboarding
 from .services.organization import Organization, OrganizationError
 from .services.qa import QA
+from .services.question_bank import QuestionBank
 from .services.recycle import Recycle
 from .services.settings import ConfirmationRequired, Settings
+from .services.wrongbook import WrongBook
 from .skills.loader import SkillError, Skills
 
 
@@ -99,6 +103,8 @@ def create_app(static: Path | None = None) -> FastAPI:
                 await app.state.skills.startup()
                 app.state.exams = Exams(app.state)
                 app.state.grading = Grading(app.state)
+                app.state.bank = QuestionBank(app.state)
+                app.state.wrongbook = WrongBook(app.state)
                 app.state.explain = Explain(app.state)
                 app.state.mindmaps = Mindmaps(app.state)
                 app.state.graph = Graph(app.state)
@@ -153,6 +159,8 @@ def create_app(static: Path | None = None) -> FastAPI:
     app.include_router(explain.router)
     app.include_router(mindmap.router)
     app.include_router(quiz.router)
+    app.include_router(bank.router)
+    app.include_router(wrongbook.router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):

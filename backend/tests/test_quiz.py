@@ -291,7 +291,7 @@ def test_schema_fourteen_migrates_to_quiz_without_recreating_question(local_data
             await database.close()
 
     version, rows, tables, columns = asyncio.run(migrated())
-    assert version == 15
+    assert version == 16
     assert rows == [("q-old", "旧题", "A", None)]
     assert {"exam", "exam_source", "exam_question", "attempt", "attempt_answer", "wrong_book"} <= tables
     assert {"kb_ids", "wrong_count", "consecutive_correct", "status", "last_wrong_at"} <= columns

@@ -374,6 +374,7 @@ class Grading:
         if any(qid not in known for qid in answers_input):
             raise QuizError(422, "题目不存在")
         llm_configured = self._llm_configured()
+        threshold = self.state.settings.active.system.mastery_threshold
         stamp = timestamp()
 
         async def job(conn):
@@ -416,7 +417,11 @@ class Grading:
                     comment = graded["feedback"]
                     grading_error = None
                     earned_total += earned
-                    if not graded["is_correct"]:
+                    if graded["is_correct"]:
+                        await repo.register_correct(
+                            conn, actor.id, question_id, attempt_id, threshold, stamp
+                        )
+                    else:
                         await repo.register_wrong(conn, actor.id, snapshot, attempt_id, stamp)
                 await conn.execute(
                     """INSERT INTO attempt_answer
@@ -650,6 +655,7 @@ class Grading:
             await self.state.db.write(failed)
             return
         stamp = timestamp()
+        threshold = self.state.settings.active.system.mastery_threshold
 
         async def apply(conn):
             cursor = await conn.execute(
@@ -664,7 +670,11 @@ class Grading:
             if cursor.rowcount == 0:
                 return
             await repo.recompute_attempt_score(conn, attempt_id)
-            if not graded["is_correct"]:
+            if graded["is_correct"]:
+                await repo.register_correct(
+                    conn, actor.id, snapshot["question_id"], attempt_id, threshold, stamp
+                )
+            else:
                 await repo.register_wrong(conn, actor.id, snapshot, attempt_id, stamp)
 
         await self.state.db.write(apply)

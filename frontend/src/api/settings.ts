@@ -35,7 +35,7 @@ export interface Probe {
 }
 export interface Settings extends Record<Service, ServiceData> {
   retrieval: { threshold:number; chunk_size:number; overlap:number; rrf_k:number; bm25:boolean; vector_only:boolean }
-  system: { timezone:string; language:string; log_level:string; upload_limit_mb:number; suggest_tags:boolean }
+  system: { timezone:string; language:string; log_level:string; upload_limit_mb:number; suggest_tags:boolean; mastery_threshold:number }
   rebuild_required: string[]
 }
 

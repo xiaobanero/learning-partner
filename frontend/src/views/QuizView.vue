@@ -11,6 +11,7 @@ import {
   type AnswerMode, type AttemptInProgress, type AttemptResult, type ExamDetail,
   type ExamScope, type ExamSummary, type QuestionType,
 } from '../api/quiz'
+import { retryWrongQuestions } from '../api/bank'
 import ExamPlayer from '../components/ExamPlayer.vue'
 import ExamResult from '../components/ExamResult.vue'
 
@@ -388,6 +389,32 @@ async function exportPdf(columns: number) {
   }
 }
 
+async function retryWrong() {
+  if (!result.value || busy.value) return
+  const questionIds = result.value.questions
+    .filter(item => item.grading_status === 'graded' && item.is_correct === false)
+    .map(item => item.question_id || item.id || '')
+    .filter(Boolean)
+  if (!questionIds.length) return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const started = await retryWrongQuestions(questionIds)
+    attempt.value = started
+    answers.value = { ...(started.answers || {}) }
+    result.value = null
+    currentExam.value = null
+    phase.value = 'answer'
+    notice.value = '已开始错题重练'
+    await loadExams()
+  } catch (failure) {
+    error.value = (failure as Error).message
+  } finally {
+    busy.value = false
+  }
+}
+
 function printExam() {
   if (typeof window !== 'undefined' && typeof window.print === 'function') window.print()
 }
@@ -567,6 +594,7 @@ watch(chapterDocId, id => {
         @refresh="refreshResult"
         @export-markdown="exportMarkdown"
         @export-pdf="exportPdf"
+        @retry-wrong="retryWrong"
         @print="printExam"
       />
       <button type="button" @click="resetPhase">返回配置</button>

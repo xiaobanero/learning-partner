@@ -118,6 +118,7 @@ class System(Options):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     upload_limit_mb: int = Field(default=100, gt=0)
     suggest_tags: bool = False
+    mastery_threshold: int = Field(default=2, ge=1, le=10)
 
     @field_validator("timezone")
     @classmethod
@@ -246,7 +247,10 @@ class Settings:
             "rerank": {"model", "top_n"},
             "tavily": {"max_results", "search_depth"},
             "retrieval": {"threshold", "chunk_size", "overlap", "rrf_k", "bm25", "vector_only"},
-            "system": {"timezone", "language", "log_level", "upload_limit_mb", "suggest_tags"},
+            "system": {
+                "timezone", "language", "log_level", "upload_limit_mb", "suggest_tags",
+                "mastery_threshold",
+            },
         }
         return {
             "title": f"学习搭子设置（{zone}）",

@@ -17,6 +17,7 @@ const emit = defineEmits<{
   'export-markdown': []
   'export-pdf': [columns: number]
   print: [columns: number]
+  'retry-wrong': []
   refresh: []
 }>()
 
@@ -71,6 +72,7 @@ function statusLabel(item: ResultQuestion) {
         </label>
         <button type="button" @click="printExam">打印 / 导出 PDF</button>
         <button type="button" @click="emit('export-pdf', printColumns)">下载 PDF</button>
+        <button v-if="result.wrong_count" type="button" @click="emit('retry-wrong')">重做错题</button>
         <button v-if="result.pending_count" type="button" @click="emit('refresh')">刷新批改结果</button>
       </div>
       <div class="exam-content" :class="printColumns === 2 ? 'two-column' : 'single-column'">
@@ -91,6 +93,10 @@ function statusLabel(item: ResultQuestion) {
             <span class="status" :class="item.grading_status === 'graded' ? (item.is_correct ? 'ok' : 'bad') : 'pending'">
               {{ statusLabel(item) }}
             </span>
+            <span
+              v-if="item.grading_status === 'graded' && item.is_correct === false"
+              class="wrongbook-badge"
+            >已收录错题本</span>
           </header>
           <ul v-if="item.options?.length" class="options">
             <li v-for="option in item.options" :key="option.key">{{ option.key }}. {{ option.text }}</li>
@@ -172,6 +178,7 @@ function statusLabel(item: ResultQuestion) {
 .status.ok { background: #e7f7f1; color: #0f7a4a; }
 .status.bad { background: #fff1f0; color: #b42318; }
 .status.pending { background: #fff7e6; color: #ad6800; }
+.wrongbook-badge { font-size: 12px; border-radius: 999px; padding: 1px 8px; background: #fff1f0; color: #b42318; }
 .question p { margin: 0; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
 .options { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 2px; }
 .rubric { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }

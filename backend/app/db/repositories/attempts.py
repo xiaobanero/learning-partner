@@ -34,12 +34,44 @@ async def register_wrong(conn, owner_id, snapshot, attempt_id, stamp):
              wrong_count=wrong_book.wrong_count+1,
              consecutive_correct=0,
              status='active',
+             mastered_at=NULL,
              last_wrong_at=excluded.last_wrong_at,
              updated_at=excluded.updated_at,
              kb_ids=excluded.kb_ids,
              last_attempt_id=excluded.last_attempt_id""",
         (uuid4().hex, kb_id, question_id, owner_id, stamp, stamp, kb_ids, attempt_id),
     )
+
+
+async def register_correct(conn, owner_id, question_id, attempt_id, threshold, stamp):
+    rows = await fetchall(
+        conn,
+        "SELECT id, status, consecutive_correct FROM wrong_book WHERE owner_id=? AND question_id=?",
+        (owner_id, question_id),
+    )
+    for row in rows:
+        if row["status"] == "removed":
+            continue
+        cursor = await conn.execute(
+            """INSERT OR IGNORE INTO wrong_book_review
+               (id, wrong_book_id, attempt_id, question_id, created_at)
+               VALUES (?,?,?,?,?)""",
+            (uuid4().hex, row["id"], attempt_id, question_id, stamp),
+        )
+        if cursor.rowcount == 0:
+            continue
+        count = int(row["consecutive_correct"] or 0) + 1
+        if row["status"] == "mastered" or count >= threshold:
+            await conn.execute(
+                """UPDATE wrong_book SET consecutive_correct=?, status='mastered',
+                   mastered_at=COALESCE(mastered_at, ?), updated_at=? WHERE id=?""",
+                (count, stamp, stamp, row["id"]),
+            )
+        else:
+            await conn.execute(
+                "UPDATE wrong_book SET consecutive_correct=?, updated_at=? WHERE id=?",
+                (count, stamp, row["id"]),
+            )
 
 
 async def recompute_attempt_score(conn, attempt_id):
