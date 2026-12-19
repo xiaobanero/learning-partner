@@ -1,6 +1,6 @@
 # 阶段 24 · 定时备份与恢复
 
-**Status:** Not Started
+**Status:** In Progress
 
 **手动验收** · 待确认
 
