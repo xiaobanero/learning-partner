@@ -1,6 +1,6 @@
 # 阶段 25 · 微信助手
 
-**Status:** Not Started
+**Status:** In Progress
 
 **手动验收** · 待确认
 
