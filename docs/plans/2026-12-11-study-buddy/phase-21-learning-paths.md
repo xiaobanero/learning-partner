@@ -1,6 +1,6 @@
 # 阶段 21 · 学习路径与排程
 
-**Status:** Not Started
+**Status:** In Progress
 
 **手动验收** · 待确认
 
