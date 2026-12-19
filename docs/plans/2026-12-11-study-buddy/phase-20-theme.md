@@ -1,6 +1,6 @@
 # 阶段 20 · 亮暗主题与无障碍样式
 
-**Status:** Not Started
+**Status:** In Progress
 
 **手动验收** · 待确认
 
