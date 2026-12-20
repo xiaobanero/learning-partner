@@ -254,25 +254,27 @@ watch([() => filters.value.kbId, () => filters.value.status, () => filters.value
               {{ item.stem }}
               <span v-if="item.tags.length" class="tags">{{ item.tags.join('、') }}</span>
             </td>
-            <td>{{ TYPE_LABELS[item.type] || item.type }}</td>
-            <td>{{ item.wrong_count }}</td>
-            <td>{{ shortDate(item.last_wrong_at) }}</td>
-            <td>{{ item.consecutive_correct }}/{{ data.mastery_threshold }}</td>
-            <td>
+            <td class="nowrap"><span class="type-pill">{{ TYPE_LABELS[item.type] || item.type }}</span></td>
+            <td class="nowrap center count-num">{{ item.wrong_count }}</td>
+            <td class="nowrap">{{ shortDate(item.last_wrong_at) }}</td>
+            <td class="nowrap center">{{ item.consecutive_correct }}/{{ data.mastery_threshold }}</td>
+            <td class="nowrap">
               <span class="status-badge" :class="item.status">{{ wrongStatusLabel(item.status) }}</span>
-              <span v-if="item.status === 'mastered'" class="mastered-text">已掌握</span>
             </td>
-            <td class="row-actions">
-              <button
-                type="button"
-                :disabled="busy || item.status !== 'active'"
-                @click="startRetry(item)"
-              >重练</button>
-              <button
-                type="button"
-                :disabled="busy || item.status === 'removed'"
-                @click="removeItem(item)"
-              >剔除</button>
+            <td>
+              <div class="row-actions">
+                <button
+                  type="button"
+                  :disabled="busy || item.status !== 'active'"
+                  @click="startRetry(item)"
+                >重练</button>
+                <button
+                  type="button"
+                  class="danger-text"
+                  :disabled="busy || item.status === 'removed'"
+                  @click="removeItem(item)"
+                >剔除</button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -328,50 +330,85 @@ watch([() => filters.value.kbId, () => filters.value.status, () => filters.value
 </template>
 
 <style scoped>
-.wrongbook-page { max-width: 1400px; margin: auto; padding: 28px 24px; min-width: 0; }
-.page-heading p { margin-top: 8px; color: var(--subtle); }
-.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 14px 0; }
-.toolbar label { display: grid; gap: 4px; font-size: 13px; color: var(--subtle); min-width: 0; }
+.wrongbook-page { max-width: 1400px; margin: 0 auto; padding: 0; min-width: 0; display: grid; gap: 14px; }
+.page-heading { margin-bottom: 2px; }
+.toolbar {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
+}
+.toolbar label { display: grid; gap: 5px; font-size: 12px; font-weight: 500; color: var(--subtle); min-width: 140px; }
 .toolbar select {
-  padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: 6px; font: inherit;
-  color: var(--text); background: var(--surface); max-width: 100%;
+  height: 38px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit;
+  font-size: 14px; color: var(--text); background: var(--surface); max-width: 100%;
 }
 .toolbar button, .row-actions button, .retry-head button {
-  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 7px 11px;
-  cursor: pointer; color: inherit; font-size: 13px;
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 8px; padding: 7px 12px;
+  cursor: pointer; color: var(--text); font-size: 13px;
+}
+.toolbar button:not(:disabled):not(.primary):hover, .row-actions button:not(:disabled):hover,
+.retry-head button:not(:disabled):hover {
+  background: var(--action-soft); border-color: var(--chip-line); color: var(--action);
 }
 .toolbar button:disabled, .row-actions button:disabled { opacity: .5; cursor: default; }
-.primary { background: var(--action) !important; border-color: var(--action) !important; color: var(--on-action) !important; }
+.toolbar .primary { height: 38px; padding: 0 18px; }
+.primary { background: var(--action) !important; border-color: var(--action) !important; color: var(--on-action) !important; font-weight: 600; }
+.primary:not(:disabled):hover { background: var(--action-hover) !important; color: var(--on-action) !important; }
 .retry-player, .retry-result {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
-  margin: 14px 0; display: grid; gap: 12px; min-width: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px;
+  margin: 0; display: grid; gap: 12px; min-width: 0;
 }
-.retry-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.retry-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
 .retry-head h2 { font-size: 17px; }
-.table-wrap { width: 100%; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
-table { width: 100%; border-collapse: collapse; min-width: 760px; font-size: 13px; }
-th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { color: var(--subtle); font-weight: 500; }
-.stem-cell { overflow-wrap: anywhere; min-width: 200px; }
-.tags { display: block; color: var(--subtle); font-size: 12px; margin-top: 3px; }
-.status-badge { border-radius: 999px; padding: 2px 8px; font-size: 12px; background: var(--danger-bg); color: var(--danger); }
+.table-wrap {
+  width: 100%; overflow-x: auto; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: 0 1px 2px var(--shadow);
+}
+table { width: 100%; border-collapse: collapse; min-width: 860px; font-size: 13.5px; }
+th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+th {
+  color: var(--text-muted); font-weight: 600; font-size: 12px; background: var(--surface-muted);
+  border-bottom-color: var(--line); white-space: nowrap;
+}
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--surface-muted); }
+.nowrap { white-space: nowrap; }
+.center { text-align: center; }
+.count-num { font-weight: 700; color: var(--danger); font-variant-numeric: tabular-nums; }
+.type-pill {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+  background: var(--action-soft); color: var(--action); font-size: 12px; font-weight: 500;
+}
+.stem-cell { overflow-wrap: anywhere; min-width: 280px; line-height: 1.65; }
+.tags { display: block; color: var(--subtle); font-size: 12px; margin-top: 4px; }
+.status-badge { border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 500; background: var(--danger-bg); color: var(--danger); }
 .status-badge.mastered { background: var(--success-bg); color: var(--success); }
 .status-badge.removed { background: var(--surface-muted); color: var(--text-muted); }
-.mastered-text { margin-left: 6px; font-size: 12px; color: var(--success); }
-.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.empty { padding: 22px; }
-.empty p { margin: 2px 0; }
+.row-actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+.row-actions button { padding: 5px 9px; font-size: 12.5px; white-space: nowrap; }
+.danger-text:not(:disabled):hover { color: var(--danger) !important; background: var(--danger-bg) !important; border-color: var(--danger-line) !important; }
+.empty { padding: 30px 22px; background: var(--surface); border: 1px dashed var(--line-strong); border-radius: 14px; text-align: center; }
+.empty p { margin: 3px 0; }
 .hint { color: var(--subtle); font-size: 13px; margin: 0; }
-.stats { margin-top: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
-.stats h2 { font-size: 17px; margin-bottom: 10px; }
-.stats h3 { font-size: 14px; margin-bottom: 6px; }
-.stat-cards { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; font-size: 14px; }
+.stats { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+.stats h2 { font-size: 17px; margin-bottom: 12px; }
+.stats h3 { font-size: 14px; margin-bottom: 8px; }
+.stat-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; font-size: 13px; }
+.stat-cards p {
+  margin: 0; background: var(--surface-muted); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; line-height: 1.6; color: var(--text-muted); overflow-wrap: anywhere;
+}
+.stat-cards strong { display: block; color: var(--text); font-size: 13px; margin-bottom: 2px; }
 .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.stat-grid ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; }
+.stat-grid > div { background: var(--surface-muted); border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-width: 0; }
+.stat-grid ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; line-height: 1.6; }
 .tags-list { list-style: none; padding-left: 0 !important; }
-@media (max-width: 768px) {
-  .wrongbook-page { padding: 16px; }
-  .toolbar label { flex: 1 1 140px; }
+@media (max-width: 1100px) {
   .stat-grid { grid-template-columns: minmax(0, 1fr); }
+  .stat-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  .toolbar { padding: 12px; }
+  .toolbar label { flex: 1 1 140px; min-width: 0; }
+  .stat-cards { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

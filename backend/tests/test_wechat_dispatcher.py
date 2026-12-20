@@ -300,7 +300,7 @@ def test_migration_0019_adds_channel_allow_logs_without_losing_web_sessions(loca
             await database.close()
 
     version, columns, tables, session, message = asyncio.run(migrated())
-    assert version == 19
+    assert version == 20
     assert {"channel", "wechat_user"} <= columns
     assert {
         "wechat_allow", "wechat_inbound", "wechat_outbound", "wechat_log", "wechat_state"
@@ -333,6 +333,11 @@ def test_whitelist_crud_settings_and_status_admin_only(env, monkeypatch, local_d
     assert client.post("/api/v1/wechat/allow", json={
         "user_id": "wx_bad2", "app_user_id": "member-1", "default_kb_id": "missing",
     }).status_code == 422
+    accounts = client.get("/api/v1/wechat/accounts")
+    assert accounts.status_code == 200, accounts.text
+    account_rows = accounts.json()["data"]
+    assert any(item["role"] == "admin" for item in account_rows)
+    assert {"id": "member-1", "username": "成员甲", "role": "member"} in account_rows
     listed = client.get("/api/v1/wechat/allow").json()["data"]
     assert [item["user_id"] for item in listed] == ["wx_a"]
     updated = client.patch("/api/v1/wechat/allow/wx_a", json={
@@ -394,8 +399,8 @@ def test_whitelist_crud_settings_and_status_admin_only(env, monkeypatch, local_d
         public.cookies.clear()
         assert h.login(public, "乙", "member-pass")
         for path in (
-            "/api/v1/wechat/status", "/api/v1/wechat/allow", "/api/v1/wechat/messages",
-            "/api/v1/wechat/settings",
+            "/api/v1/wechat/status", "/api/v1/wechat/allow", "/api/v1/wechat/accounts",
+            "/api/v1/wechat/messages", "/api/v1/wechat/settings",
         ):
             denied = public.get(path)
             assert denied.status_code == 403, (path, denied.text)
@@ -806,6 +811,70 @@ def test_revocation_mid_segment_stops_remaining_chunks_and_web_still_works(env):
     assert len(channel3.sent) == 1
 
 
+def test_mobile_file_goes_through_authorization_download_dedup_and_ingestion(env):
+    import base64
+
+    from cryptography.hazmat.primitives import padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    client, controls, kb = env
+    admin = db_rows(client, "SELECT id FROM app_user WHERE role='admin'")[0][0]
+    bind(client, "wx_admin", admin)
+    add_user(client, "member-file", "成员丙")
+    grant(client, kb["id"], "member-file")
+    bind(client, "wx_member", "member-file", kb["id"])
+    bot, sent = setup_bot(client)
+    key = b"1234567890123456"
+    data = "手机发送的蓝鲸课堂资料。".encode()
+    pad = padding.PKCS7(128).padder()
+    enc = Cipher(algorithms.AES(key), modes.ECB()).encryptor()
+    ciphertext = enc.update(pad.update(data) + pad.finalize()) + enc.finalize()
+    downloads = []
+
+    def mock(request):
+        if request.method == "GET":
+            downloads.append(request)
+            return httpx.Response(200, content=ciphertext)
+        sent.append(json.loads(request.content)["msg"]["item_list"][0]["text_item"]["text"])
+        return httpx.Response(200, json={"ret": 0})
+
+    bot.transport = httpx.MockTransport(mock)
+    media = {"encrypt_query_param": "code+/=", "aes_key": base64.b64encode(key.hex().encode()).decode()}
+    file = {"file_name": "../手机资料.txt", "len": str(len(data)), "media": media}
+
+    def send(sender, mid):
+        client.portal.call(bot._process_inbound, {
+            "message_id": mid, "from_user_id": sender, "context_token": CONTEXT,
+            "item_list": [{"type": 4, "file_item": file}],
+        })
+
+    send("unknown", "file-1")
+    assert "未授权" in sent[-1] and not downloads
+    send("wx_admin", "file-2")
+    assert "共享资料" in sent[-1] and "已接收" in sent[-1]
+    send("wx_admin", "file-2")
+    assert len(downloads) == 1
+    assert "Authorization" not in downloads[0].headers
+    assert downloads[0].url.params["encrypted_query_param"] == "code+/="
+    send("wx_admin", "file-3")
+    assert "未重复入库" in sent[-1]
+    media["aes_key"] = base64.b64encode(key).decode()
+    send("wx_member", "file-4")
+    assert "个人资料" in sent[-1]
+    client.portal.call(client.app.state.documents.idle)
+    rows = db_rows(client, "SELECT visibility,owner_id,status FROM document WHERE title='手机资料.txt'")
+    assert set(rows) == {("shared", None, "indexed"), ("personal", "member-file", "indexed")}
+    file["len"] = str(10**12)
+    send("wx_admin", "file-5")
+    assert "大小限制" in sent[-1]
+    file["len"] = str(len(data))
+    media.pop("encrypt_query_param")
+    media["full_url"] = "http://127.0.0.1:8000/"
+    send("wx_admin", "file-6")
+    assert "失败" in sent[-1] and len(downloads) == 3
+    assert not controls["stream_requests"]
+
+
 def test_inbound_dedup_cursor_ack_order_and_restart(env):
     client, _controls, kb = env
     from app.wechat.bot_service import BotService
@@ -850,17 +919,24 @@ def test_inbound_dedup_cursor_ack_order_and_restart(env):
 
     bot.handler = on_message
     assert client.portal.call(bot.start_message_loop) is True
-    deadline = time.monotonic() + 3
-    while time.monotonic() < deadline and len(send_calls) < 1:
-        time.sleep(0.01)
-    assert len(send_calls) == 1
-    # Cursor is only persisted after the message batch has been handled.
-    assert cursor_during == [""]
-    assert client.portal.call(get_state, state, "wechat_cursor", "") == "cursor-1"
-    assert db_rows(client, "SELECT status FROM wechat_inbound WHERE message_id='m-dup'") == [
-        ("done",)
-    ]
-    client.portal.call(bot.shutdown)
+    def wait_for_cursor(expected):
+        # A send attempt precedes the database commit and cannot signal completion.
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            if client.portal.call(get_state, state, "wechat_cursor", "") == expected:
+                return
+            time.sleep(0.01)
+        raise AssertionError(f"cursor did not advance to {expected}")
+
+    try:
+        wait_for_cursor("cursor-1")
+        assert len(send_calls) == 1
+        assert cursor_during == [""]
+        assert db_rows(client, "SELECT status FROM wechat_inbound WHERE message_id='m-dup'") == [
+            ("done",)
+        ]
+    finally:
+        client.portal.call(bot.shutdown)
     assert handler_calls == ["m-dup"]
 
     # Restart with the old cursor: the redelivered message is deduplicated.
@@ -896,11 +972,11 @@ def test_inbound_dedup_cursor_ack_order_and_restart(env):
     await_cursor = client.portal.call(get_state, state, "wechat_cursor", "")
     assert await_cursor == "cursor-1"
     assert client.portal.call(bot2.start_message_loop) is True
-    deadline = time.monotonic() + 3
-    while time.monotonic() < deadline and len(restart_updates) < 1:
-        time.sleep(0.01)
-    time.sleep(0.05)
-    client.portal.call(bot2.shutdown)
+    try:
+        wait_for_cursor("cursor-2")
+        assert restart_updates
+    finally:
+        client.portal.call(bot2.shutdown)
     assert len(send_calls) == 1
     assert handler_calls == ["m-dup"]
     assert db_rows(client, "SELECT count(*) FROM qa_session WHERE channel='wechat'")[0][0] == 0

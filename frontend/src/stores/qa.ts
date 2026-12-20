@@ -96,13 +96,13 @@ export const useQa = defineStore('qa', () => {
     const text = question.value.trim()
     if (!text || streaming.value || !libraryId.value) return
     error.value = ''
-    const sid = await ensureSession()
-    messages.value = [...messages.value, {
-      id: '', question: text, answer: '', mode: '', status: 'generating', sources: [],
-    }]
-    const index = messages.value.length - 1
     streaming.value = true
     try {
+      const sid = await ensureSession()
+      messages.value = [...messages.value, {
+        id: '', question: text, answer: '', mode: '', status: 'generating', sources: [],
+      }]
+      const index = messages.value.length - 1
       await streamMessage(
         sid, text, (event, data) => apply(event, data, index), documentId.value || undefined, scope,
       )

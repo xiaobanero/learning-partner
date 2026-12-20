@@ -386,47 +386,54 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.paths-page { max-width: 1400px; margin: auto; padding: 28px 24px; min-width: 0; }
-.page-heading p { margin-top: 8px; color: var(--text-muted); }
+.paths-page { max-width: 1400px; margin: 0 auto; padding: 0; min-width: 0; display: grid; gap: 14px; }
+.page-heading { margin-bottom: 2px; }
 .path-form {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
-  padding: 18px; margin: 16px 0; display: grid; gap: 14px; min-width: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px 20px; margin: 0; display: grid; gap: 14px; min-width: 0;
+  box-shadow: 0 1px 2px var(--shadow);
 }
 .path-form h2 { margin: 0; font-size: 17px; }
-.field { display: grid; gap: 4px; font-size: 13px; color: var(--text-muted); min-width: 0; }
+.field { display: grid; gap: 5px; font-size: 12px; font-weight: 500; color: var(--text-muted); min-width: 0; }
 .goal-field { width: 100%; }
 .field input, .field select, .form-row input, .form-row select, .path-switcher select, .stage-filter input {
-  padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 7px;
-  font: inherit; color: var(--text); background: var(--surface); min-width: 0; max-width: 100%;
+  height: 38px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px;
+  font: inherit; font-weight: 400; font-size: 14px; color: var(--text); background: var(--surface); min-width: 0; max-width: 100%;
 }
 .form-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.kb-field { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; margin: 0; min-width: 0; }
+.kb-field { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0; min-width: 0; background: var(--surface-muted); }
 .kb-field legend { font-size: 13px; color: var(--text-muted); padding: 0 4px; }
 .kb-options { display: flex; flex-wrap: wrap; gap: 10px 16px; }
 .kb-option, .check-field { display: flex; align-items: center; gap: 6px; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+.kb-option input, .check-field input { accent-color: var(--action); width: 16px; height: 16px; }
 .check-field { color: var(--text); }
 .form-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 button {
-  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px;
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 8px;
   padding: 7px 12px; cursor: pointer; color: var(--text); font: inherit; font-size: 13px;
 }
+button:not(:disabled):hover { background: var(--action-soft); border-color: var(--chip-line); color: var(--action); }
 button:disabled { opacity: .5; cursor: default; }
-.primary { background: var(--action) !important; border-color: var(--action) !important; color: var(--on-action) !important; }
+.primary { background: var(--action) !important; border-color: var(--action) !important; color: var(--on-action) !important; font-weight: 600; }
+.primary:not(:disabled):hover { background: var(--action-hover) !important; color: var(--on-action) !important; }
 path, circle { fill: none; }
-.path-switcher { margin: 12px 0; }
+.path-switcher { margin: 0; }
 .path-switcher label, .stage-filter label { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text-muted); }
-.path-content { display: grid; gap: 16px; margin-top: 16px; min-width: 0; }
+.path-content { display: grid; gap: 14px; margin: 0; min-width: 0; }
 .path-card {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
-  padding: 18px; display: grid; gap: 14px; min-width: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px 20px; display: grid; gap: 14px; min-width: 0; box-shadow: 0 1px 2px var(--shadow);
 }
 .path-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
 .path-title { min-width: 0; }
-.path-title h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.path-title h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; line-height: 1.45; }
 .path-meta { margin: 6px 0 0; color: var(--text-muted); font-size: 13px; overflow-wrap: anywhere; }
 .path-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.path-summary { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
-.progress-ring { position: relative; width: 104px; height: 104px; flex: 0 0 auto; }
+.path-summary {
+  display: flex; gap: 20px; align-items: center; flex-wrap: wrap;
+  background: var(--surface-muted); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+}
+.progress-ring { position: relative; width: 96px; height: 96px; flex: 0 0 auto; }
 .progress-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .progress-ring circle { stroke-width: 9; }
 .ring-track { stroke: var(--line); }
@@ -435,7 +442,7 @@ path, circle { fill: none; }
   position: absolute; inset: 0; display: grid; place-items: center;
   font-weight: 700; font-size: 18px; color: var(--text);
 }
-.summary-text { display: grid; gap: 4px; min-width: 0; }
+.summary-text { display: grid; gap: 5px; min-width: 0; }
 .summary-text p { margin: 0; overflow-wrap: anywhere; }
 .progress-text { font-weight: 600; }
 .streak { color: var(--text-muted); font-size: 14px; }
@@ -444,22 +451,27 @@ path, circle { fill: none; }
   background: var(--warning-bg); border: 1px solid var(--warning-line); color: var(--warning);
   border-radius: 8px; padding: 6px 10px; font-size: 13px;
 }
-.stage-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.stage-list { display: grid; gap: 14px; min-width: 0; }
+.stage-filter {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px;
+}
+.stage-filter input { height: 34px; }
+.stage-list { display: grid; gap: 12px; min-width: 0; }
 .hint { color: var(--text-muted); font-size: 13px; margin: 0; }
 .empty {
-  background: var(--surface); border: 1px dashed var(--line-strong); border-radius: 12px;
-  padding: 24px; margin-top: 16px;
+  background: var(--surface); border: 1px dashed var(--line-strong); border-radius: 14px;
+  padding: 28px 22px; margin: 0; text-align: center;
 }
 .empty p { margin: 4px 0; }
-.date-empty { padding: 8px 0; }
+.date-empty { padding: 4px 2px; }
 @media (prefers-reduced-motion: reduce) {
   .ring-value { transition: none; }
 }
 @media (max-width: 768px) {
-  .paths-page { padding: 16px; }
   .form-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .path-head { flex-direction: column; }
   .path-actions { justify-content: flex-start; }
+  .path-form, .path-card { padding: 14px; }
+  .path-summary { padding: 12px; }
 }
 </style>

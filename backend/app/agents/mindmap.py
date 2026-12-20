@@ -3,7 +3,6 @@ import re
 
 MAX_DEPTH = 4
 MAX_NODES = 200
-MAX_POINT = 20
 MAX_NAME = 200
 MAX_TITLE = 120
 MAX_IMPORT_BYTES = 512 * 1024
@@ -64,22 +63,31 @@ def replace_heading(text, heading, new_name):
 def extract_json(reply):
     if not isinstance(reply, str) or not reply.strip():
         raise MindmapError(422, "导图不是有效的 JSON")
-    candidates = [reply.strip()]
-    match = FENCE.search(reply)
-    if match:
-        candidates.insert(0, match.group(1).strip())
+    reply = re.sub(r"^\s*<think>.*?</think>", "", reply, flags=re.DOTALL | re.IGNORECASE)
+    candidates = [reply.strip().lstrip("\ufeff")]
+    candidates.extend(match.group(1).strip() for match in FENCE.finditer(reply))
     start, end = reply.find("{"), reply.rfind("}")
     if start >= 0 and end > start:
         candidates.append(reply[start:end + 1])
     for candidate in candidates:
         try:
-            return json.loads(candidate)
-        except (TypeError, ValueError):
+            # Strip trailing commas only outside quoted strings. Never close a truncated tree.
+            cleaned = re.sub(r'"(?:\\.|[^"\\])*"|,\s*(?=[}\]])',
+                             lambda m: "" if m[0].startswith(",") else m[0], candidate)
+            value = json.loads(cleaned)
+            if isinstance(value, str):
+                value = json.loads(value)
+            if isinstance(value, dict) and not ("title" in value or "name" in value):
+                for key in ("root", "tree", "mindmap"):
+                    if isinstance(value.get(key), dict):
+                        return value[key]
+            return value
+        except (TypeError, ValueError, RecursionError):
             continue
     raise MindmapError(422, "导图不是有效的 JSON")
 
 
-def _normalize(node, depth, seen, counter, *, max_depth, max_nodes, enforce_point):
+def _normalize(node, depth, seen, counter, *, max_depth, max_nodes):
     if not isinstance(node, dict):
         raise MindmapError(422, "导图结构不符合要求")
     if depth + 1 > max_depth:
@@ -88,7 +96,7 @@ def _normalize(node, depth, seen, counter, *, max_depth, max_nodes, enforce_poin
     if not isinstance(raw_name, str) or not raw_name.strip():
         raise MindmapError(422, "导图结构不符合要求")
     name = raw_name.strip()
-    if len(name) > MAX_NAME:
+    if (depth == 0 or node.get("children")) and len(name) > MAX_NAME:
         raise MindmapError(422, "导图节点名称过长")
     raw_id = node.get("id")
     node_id = raw_id.strip() if isinstance(raw_id, str) and raw_id.strip() else None
@@ -107,12 +115,10 @@ def _normalize(node, depth, seen, counter, *, max_depth, max_nodes, enforce_poin
     children = [
         _normalize(
             child, depth + 1, seen, counter,
-            max_depth=max_depth, max_nodes=max_nodes, enforce_point=enforce_point,
+            max_depth=max_depth, max_nodes=max_nodes,
         )
         for child in raw_children
     ]
-    if enforce_point and depth >= 1 and not children and len(name) > MAX_POINT:
-        raise MindmapError(422, f"导图要点不能超过 {MAX_POINT} 字")
     raw_ref = node.get("ref")
     if raw_ref is not None and not isinstance(raw_ref, dict):
         raise MindmapError(422, "导图结构不符合要求")
@@ -157,7 +163,7 @@ def parse_model_tree(reply, max_depth=MAX_DEPTH):
     counter = {"count": 0}
     tree = _normalize(
         data, 0, seen, counter,
-        max_depth=max_depth, max_nodes=MAX_NODES, enforce_point=True,
+        max_depth=max_depth, max_nodes=MAX_NODES,
     )
     return assign_ids(tree)
 
@@ -169,7 +175,7 @@ def validate_saved_tree(tree, *, max_depth=MAX_DEPTH, max_nodes=MAX_NODES):
     counter = {"count": 0}
     result = _normalize(
         tree, 0, seen, counter,
-        max_depth=max_depth, max_nodes=max_nodes, enforce_point=False,
+        max_depth=max_depth, max_nodes=max_nodes,
     )
     return assign_ids(result)
 

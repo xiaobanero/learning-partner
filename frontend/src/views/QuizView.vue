@@ -462,7 +462,7 @@ watch(chapterDocId, id => {
 </script>
 
 <template>
-  <main class="quiz-page">
+  <div class="quiz-page">
     <header class="page-heading">
       <h1>自测出题</h1>
       <p>按资料范围、题型和难度生成试卷，作答后查看判分与解析。</p>
@@ -622,51 +622,65 @@ watch(chapterDocId, id => {
         </li>
       </ul>
     </section>
-  </main>
+  </div>
 </template>
 
 <style scoped>
-.quiz-page { max-width: 1400px; margin: auto; padding: 28px 24px; overflow-x: clip; }
-.page-heading p { margin-top: 8px; color: var(--subtle); }
+.quiz-page { max-width: 1400px; margin: 0 auto; padding: 0; overflow-x: clip; display: grid; gap: 14px; min-width: 0; }
+.page-heading { margin-bottom: 2px; }
 .exam-config {
   display: grid; gap: 14px; background: var(--surface); border: 1px solid var(--line);
-  border-radius: 12px; padding: 16px; margin: 16px 0; min-width: 0;
+  border-radius: 14px; padding: 18px 20px; margin: 0; min-width: 0; box-shadow: 0 1px 2px var(--shadow);
 }
-fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
-legend { font-size: 13px; color: var(--subtle); padding: 0 4px; }
-label { font-size: 13px; color: var(--subtle); display: grid; gap: 4px; min-width: 0; }
-label.check { display: flex; align-items: center; gap: 6px; color: inherit; font-size: 14px; }
+fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+legend { font-size: 13px; color: var(--text-muted); padding: 0 4px; font-weight: 500; }
+label { font-size: 12px; font-weight: 500; color: var(--subtle); display: grid; gap: 5px; min-width: 0; }
+label.check { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 13px; font-weight: 400; }
 .exam-config input, .exam-config select {
-  padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: 6px; font: inherit;
-  color: var(--text); background: var(--surface); max-width: 100%;
+  height: 38px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit;
+  font-weight: 400; font-size: 14px; color: var(--text); background: var(--surface); max-width: 100%; min-width: 0;
 }
-.exam-config input[type="checkbox"] { padding: 0; width: 16px; height: 16px; }
+.exam-config input[type="checkbox"] { padding: 0; width: 16px; height: 16px; accent-color: var(--action); }
 .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .counts { display: flex; flex-wrap: wrap; gap: 10px; }
-.counts label { min-width: 90px; }
-.counts input { width: 70px; }
+.counts label { min-width: 88px; }
+.counts input { width: 72px; }
 .hint { color: var(--subtle); font-size: 13px; margin: 0; }
-.primary { background: var(--action); color: var(--on-action); border: none; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+.primary {
+  background: var(--action); color: var(--on-action); border: 1px solid var(--action); border-radius: 9px;
+  padding: 10px 18px; cursor: pointer; font-weight: 600; font-size: 14px; justify-self: start;
+}
+.primary:not(:disabled):hover { background: var(--action-hover); color: var(--on-action); }
 .primary:disabled { opacity: .55; cursor: default; }
 .citation {
-  border: 1px solid var(--chip-line); background: var(--action-soft); border-radius: 10px; padding: 10px 14px;
-  margin: 12px 0; display: grid; gap: 4px;
+  border: 1px solid var(--chip-line); background: var(--action-soft); border-radius: 12px; padding: 12px 15px;
+  margin: 0; display: grid; gap: 4px;
 }
-.citation p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
-.meta { color: var(--subtle); font-size: 13px; margin: 8px 0; }
-.result-phase { display: grid; gap: 10px; margin: 16px 0; }
+.citation p { margin: 0; font-size: 13px; overflow-wrap: anywhere; color: var(--text-muted); }
+.meta { color: var(--subtle); font-size: 13px; margin: 0; }
+.result-phase { display: grid; gap: 10px; margin: 0; }
 .result-phase > button, .saved-exams button {
-  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 7px 11px; cursor: pointer;
-  color: inherit;
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 8px; padding: 7px 11px; cursor: pointer;
+  color: var(--text); font-size: 13px;
 }
-.saved-exams { margin-top: 22px; }
-.saved-exams h2 { font-size: 16px; margin: 0 0 10px; }
+.result-phase > button:not(:disabled):hover, .saved-exams button:not(:disabled):hover {
+  background: var(--action-soft); border-color: var(--chip-line); color: var(--action);
+}
+.saved-exams {
+  margin: 2px 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px 20px; box-shadow: 0 1px 2px var(--shadow);
+}
+.saved-exams h2 { font-size: 17px; margin: 0 0 12px; }
 .saved-exams ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.saved-exams li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.saved-exams li {
+  display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; min-width: 0;
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface-muted);
+}
 .exam-title { font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 900px) {
-  .quiz-page { padding: 16px; }
+  .exam-config, .saved-exams { padding: 14px; }
   .row { align-items: stretch; }
   .row > label { flex: 1 1 140px; }
+  .primary { width: 100%; justify-content: center; }
 }
 </style>

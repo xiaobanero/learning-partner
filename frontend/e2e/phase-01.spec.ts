@@ -37,11 +37,6 @@ test('narrow menu opens, closes via Escape and permits navigation', async ({page
 test('deep links for undeveloped features give honest read-only placeholders', async ({page}) => {
   for (const feature of features.filter(f => !f.ready)) {
     await page.goto(feature.path.replace(':id','example'))
-    if (feature.path === '/') {
-      await expect(page).toHaveURL(/\/onboarding$/)
-      await expect(page.locator('h1')).toHaveText('首启向导')
-      continue
-    }
     await expect(page.locator('h1')).toHaveText(feature.title)
     await expect(page.getByText('待开发 · 阶段 ' + String(feature.phase).padStart(2, '0'), {exact:true})).toBeVisible()
     await expect(page.locator('main input, main textarea, main [contenteditable=true]')).toHaveCount(0)

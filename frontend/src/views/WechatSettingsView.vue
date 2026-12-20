@@ -5,16 +5,11 @@ import { requestLibraries, type Library } from '../api/libraries'
 import { localTime } from '../api/settings'
 import { useAuth } from '../stores/auth'
 import {
-  addWechatAllow, deleteWechatAllow, getWechatSettings, getWechatStatus, listWechatAllow,
-  listWechatMessages, logoutWechat, saveWechatSettings, startWechatLogin, updateWechatAllow,
-  type WechatAllow, type WechatLog, type WechatSettings, type WechatStatus,
+  addWechatAllow, deleteWechatAllow, getWechatSettings, getWechatStatus, listWechatAccounts,
+  listWechatAllow, listWechatMessages, logoutWechat, saveWechatSettings, startWechatLogin,
+  updateWechatAllow,
+  type WechatAccount, type WechatAllow, type WechatLog, type WechatSettings, type WechatStatus,
 } from '../api/wechat'
-
-interface Member {
-  id: string
-  username: string
-  enabled: boolean
-}
 
 const auth = useAuth()
 const loading = ref(true)
@@ -22,7 +17,7 @@ const error = ref('')
 const status = ref<WechatStatus | null>(null)
 const allows = ref<WechatAllow[]>([])
 const libraries = ref<Library[]>([])
-const members = ref<Member[]>([])
+const accounts = ref<WechatAccount[]>([])
 const logs = ref<WechatLog[]>([])
 const settings = ref<WechatSettings>({ default_kb_id: null, max_chunks: 8, chunk_length: 120 })
 const newUserId = ref('')
@@ -115,13 +110,13 @@ async function load() {
   if (!auth.isAdmin) return
   error.value = ''
   try {
-    const [statusData, allowData, settingsData, logData, libraryRows, memberRows] = await Promise.all([
+    const [statusData, allowData, settingsData, logData, libraryRows, accountRows] = await Promise.all([
       getWechatStatus(),
       listWechatAllow(),
       getWechatSettings(),
       listWechatMessages(),
       requestLibraries(),
-      api<Member[]>('/api/v1/members').catch(() => [] as Member[]),
+      listWechatAccounts(),
     ])
     status.value = statusData
     allows.value = allowData
@@ -132,7 +127,7 @@ async function load() {
     }
     logs.value = logData
     libraries.value = libraryRows
-    members.value = memberRows.filter(item => item.enabled !== false)
+    accounts.value = accountRows
     qrStamp.value = Date.now()
     schedulePoll()
   } catch (failure) {
@@ -341,6 +336,7 @@ onUnmounted(stopPolling)
             </p>
             <button class="primary" type="button" :disabled="savingSettings" @click="saveSettings">保存设置</button>
             <p v-if="settingsNotice" role="status" class="notice">{{ settingsNotice }}</p>
+            <p class="hint">手机私聊直接发送文件即可入库。管理员上传到共享资料，成员上传到个人资料。有多个库时，先发「#库 名称」选择目标。支持 PDF、DOCX、MD、TXT、HTML、CSV、XLSX、PPTX。</p>
             <p class="hint">指令：#搜 关键词 · #题 5 单选 难度3 · #规划 · #库 名称 · #记录 · #导出 · #帮助</p>
           </section>
         </div>
@@ -356,7 +352,13 @@ onUnmounted(stopPolling)
               </div>
               <label>账号
                 <select v-model="row.app_user_id" :aria-label="'账号 ' + row.user_id">
-                  <option v-for="member in members" :key="member.id" :value="member.id">{{ member.username }}</option>
+                  <option
+                    v-if="row.app_user_id && !accounts.some(item => item.id === row.app_user_id)"
+                    :value="row.app_user_id"
+                  >{{ row.username || row.app_user_id }}（已停用或不可用）</option>
+                  <option v-for="account in accounts" :key="account.id" :value="account.id">
+                    {{ account.username }}<template v-if="account.role === 'admin'">（管理员）</template>
+                  </option>
                 </select>
               </label>
               <label>别名
@@ -378,13 +380,16 @@ onUnmounted(stopPolling)
             <label>微信用户 ID <input v-model="newUserId" required /></label>
             <label>绑定应用账号
               <select v-model="newAppUserId" required>
-                <option value="" disabled>请选择</option>
-                <option v-for="member in members" :key="member.id" :value="member.id">{{ member.username }}</option>
+                <option value="" disabled>请选择应用账号</option>
+                <option v-for="account in accounts" :key="account.id" :value="account.id">
+                  {{ account.username }}<template v-if="account.role === 'admin'">（管理员）</template>
+                </option>
               </select>
             </label>
             <label>备注 <input v-model="newAlias" /></label>
-            <button class="primary" type="submit" :disabled="busy === 'add'">添加绑定</button>
+            <button class="primary" type="submit" :disabled="busy === 'add' || !accounts.length">添加绑定</button>
           </form>
+          <p v-if="!accounts.length" class="hint">没有可绑定的启用账号，请先在成员管理中邀请成员并启用。</p>
           <p v-if="allowNotice" role="status" class="notice">{{ allowNotice }}</p>
           <p v-if="allowError" role="alert" class="failure">{{ allowError }}</p>
         </section>
@@ -410,15 +415,21 @@ onUnmounted(stopPolling)
 
 <style scoped>
 .wechat-page {
-  max-width: 1280px; margin: auto; padding: 24px; display: grid; gap: 16px; min-width: 0;
+  max-width: 1280px; margin: 0 auto; padding: 0; display: grid; gap: 16px; min-width: 0;
 }
 .wechat-head {
   display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;
 }
-.wechat-head h1 { font-size: 28px; margin: 0; }
+.wechat-head h1 { font-size: 26px; margin: 0; }
+.wechat-head .hint { margin-top: 6px; font-size: 14px; }
 .records-link, .panel a { color: var(--action); font-size: 14px; text-decoration: none; }
-.records-link:hover, .panel a:hover { text-decoration: underline; }
-.hint { color: var(--text-muted); font-size: 13px; line-height: 1.6; margin: 0; }
+.records-link {
+  border: 1px solid var(--chip-line); background: var(--action-soft); border-radius: 9px;
+  padding: 8px 14px; font-size: 13px; font-weight: 500;
+}
+.records-link:hover { background: var(--action-soft); color: var(--action-hover); }
+.panel a:hover { text-decoration: underline; }
+.hint { color: var(--text-muted); font-size: 13px; line-height: 1.65; margin: 0; }
 .banner, .failure {
   background: var(--danger-bg); border: 1px solid var(--danger-line); color: var(--danger);
   border-radius: 10px; padding: 10px 12px; margin: 0; font-size: 14px; overflow-wrap: anywhere;
@@ -431,8 +442,9 @@ onUnmounted(stopPolling)
   display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start;
 }
 .panel {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
-  padding: 16px; display: grid; gap: 10px; align-content: start; min-width: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px 20px; display: grid; gap: 11px; align-content: start; min-width: 0;
+  box-shadow: 0 1px 2px var(--shadow);
 }
 .panel h2 { font-size: 17px; margin: 0; }
 .panel h3 { font-size: 14px; margin: 0; }
@@ -466,21 +478,23 @@ button {
   border: 1px solid var(--line-strong); background: var(--surface); border-radius: 8px;
   padding: 7px 12px; color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
 }
+button:not(:disabled):not(.primary):hover { background: var(--action-soft); border-color: var(--chip-line); color: var(--action); }
 button:disabled { opacity: .5; cursor: default; }
 .primary {
   background: var(--action); border-color: var(--action); color: var(--on-action); font-weight: 600;
 }
+.primary:not(:disabled):hover { background: var(--action-hover); color: var(--on-action); }
 label {
-  display: grid; gap: 6px; color: var(--text-muted); font-size: 13px; min-width: 0;
+  display: grid; gap: 6px; color: var(--text-muted); font-size: 12px; font-weight: 500; min-width: 0;
 }
 select, input {
-  width: 100%; min-width: 0; max-width: 100%; border: 1px solid var(--line-strong);
-  border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 14px;
+  width: 100%; min-width: 0; max-width: 100%; height: 38px; border: 1px solid var(--line-strong);
+  border-radius: 8px; padding: 0 10px; font: inherit; font-weight: 400; font-size: 14px;
   color: var(--text); background: var(--surface);
 }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-label.check { display: flex; align-items: center; gap: 6px; color: var(--text); }
-label.check input { width: auto; }
+label.check { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 13px; }
+label.check input { width: 16px; height: 16px; padding: 0; margin: 0; accent-color: var(--action); flex: none; }
 .meta-list { display: grid; gap: 4px; margin: 0; }
 .meta-list div { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .meta-list dt { color: var(--text-muted); }
@@ -497,9 +511,11 @@ label.check input { width: auto; }
 .row-actions { display: flex; gap: 6px; align-self: center; }
 .allow-form {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px;
-  align-items: end; border-top: 1px solid var(--line); padding-top: 12px;
+  align-items: end; border: 1px solid var(--line); background: var(--surface-muted);
+  border-radius: 12px; padding: 14px; margin-top: 4px;
 }
 .allow-form h3 { grid-column: 1 / -1; }
+.allow-form .primary { height: 38px; }
 .log-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 420px; overflow: auto; }
 .log-list li {
   display: grid; grid-template-columns: 150px 16px minmax(0, 1fr); gap: 8px;
@@ -515,9 +531,10 @@ label.check input { width: auto; }
   .allow-form h3 { grid-column: 1 / -1; }
 }
 @media (max-width: 768px) {
-  .wechat-page { padding: 16px; }
   .fields, .allow-form { grid-template-columns: minmax(0, 1fr); }
+  .panel { padding: 14px; }
   .log-list li { grid-template-columns: minmax(0, 1fr); }
   .log-dir { display: none; }
+  .wechat-head { align-items: flex-start; flex-direction: column; }
 }
 </style>

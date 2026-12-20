@@ -128,7 +128,9 @@ async function submit(confirmed=false) {
           <span class="cover"><BookMarked /></span>
           <component :is="detail ? 'h1' : 'h2'" :title="item.name">{{ item.name }}</component>
           <span v-if="!detail && store.current?.id===item.id" class="current">当前</span>
-          <span class="state" :class="{pending:item.pending}">{{ item.pending ? '待重建' : '空库' }}</span>
+          <span class="state" :class="{pending:item.pending, ready:!item.pending && item.doc_count > 0}">
+            {{ item.pending ? '待重建' : (item.doc_count > 0 ? '已就绪' : '空库') }}
+          </span>
         </div>
         <p class="description">{{ item.description || '暂无说明' }}</p>
         <div class="stats">
@@ -228,6 +230,7 @@ article:nth-child(3n) .cover { color:var(--purple); background:var(--purple-bg);
 .current { color:var(--action); background:var(--action-soft); }
 .state { color:var(--subtle); background:var(--surface-muted); margin-left:auto; }
 .pending { color:var(--warning); background:var(--warning-bg); }
+.ready { color:var(--success); background:var(--success-bg); }
 .description { margin:16px 0 20px; white-space:pre-wrap; }
 .catalog:not(.detail) :is(.description,h2) { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .stats { margin-top:auto; justify-content:space-evenly; background:var(--surface-muted); padding:18px 0; border-radius:10px; }

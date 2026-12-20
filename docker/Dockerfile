@@ -13,7 +13,8 @@ FROM ${PYTHON_IMAGE}
 WORKDIR /app
 COPY docker/pip.conf /etc/pip.conf
 COPY backend/requirements.lock ./backend/
-RUN python -m pip install --no-cache-dir -r backend/requirements.lock
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m pip install --timeout 90 --retries 4 -r backend/requirements.lock
 COPY backend/app/ ./backend/app/
 COPY --from=ui /app/backend/app/static ./backend/app/static
 ENV APP_DATA_DIR=/app/data PYTHONPATH=/app/backend PYTHONDONTWRITEBYTECODE=1

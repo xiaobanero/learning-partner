@@ -3,13 +3,32 @@ import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import ExplanationResult from './ExplanationResult.vue'
+import { explanationPoints } from './explanationPoints'
 
 const headings = ['一句话概括', '逐段拆解', '类比与例子', '易错点与常见误解', '延伸追问']
+
+test('breakdown separates each main point from its plain-language explanation', () => {
+  const lines = [
+    '- 原文要点：顺序 → 通俗解释：先看原因',
+    '  再看结果',
+    '2. **原文要点：**范围',
+    '   通俗解释：优先阅读指定资料',
+  ]
+  expect(explanationPoints(lines.join('\n'), true)).toEqual([
+    { title: '顺序', body: '先看原因\n再看结果' },
+    { title: '范围', body: '优先阅读指定资料' },
+  ])
+  expect(explanationPoints('1、**第一项**：例子一\n2、例子二')).toEqual([
+    { title: '第一项', body: '例子一' }, { title: '', body: '例子二' },
+  ])
+  expect(explanationPoints('内容一\n\n内容二')).toHaveLength(2)
+})
 
 test('explanation result shows five sections without injecting html', async () => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
+      { path: '/explain', component: { template: '<div />' } },
       { path: '/reader/:id', component: { template: '<div />' } },
       { path: '/qa', component: { template: '<div />' } },
     ],
@@ -31,6 +50,8 @@ test('explanation result shows five sections without injecting html', async () =
   await router.isReady()
   const html = await renderToString(app)
   for (const heading of headings) expect(html).toContain(heading)
+  expect(html.match(/延伸追问/g)).toHaveLength(1)
+  expect(html.match(/<article/g)).toHaveLength(5)
   expect(html).toContain('生成中')
   expect(html).toContain('入门')
   expect(html).toContain('进阶')

@@ -57,14 +57,27 @@ def chat_request(snapshot, messages, stream=False):
     }
 
 
-async def completion(state, messages):
+class IncompleteOutput(Exception):
+    """The provider exhausted its output budget before completing the response."""
+
+
+async def completion(state, messages, *, json_object=False):
     model = state.settings.active.llm
+    body = chat_request(state.settings.active, messages)
+    if json_object:
+        body["temperature"] = min(model.temperature, 0.2)
+        if httpx.URL(model.base_url).host == "api.deepseek.com":
+            body["response_format"] = {"type": "json_object"}
+            body["thinking"] = {"type": "disabled"}
     async with httpx.AsyncClient(timeout=model.timeout, transport=state.settings.transport, trust_env=False) as client:
         response = await client.post(model.base_url+'/chat/completions',
             headers={'Authorization': 'Bearer '+model.api_key.get_secret_value()},
-            json=chat_request(state.settings.active, messages))
+            json=body)
         response.raise_for_status()
-        return response.json()['choices'][0]['message']['content']
+        choice = response.json()['choices'][0]
+        if json_object and choice.get("finish_reason") == "length":
+            raise IncompleteOutput()
+        return choice['message']['content']
 
 
 async def generate(state, question, context, mode):
@@ -92,6 +105,37 @@ async def generate(state, question, context, mode):
                 text = choice.get('delta', {}).get('content')
                 if text:
                     yield {'text': text}
+
+
+def bm25_ranks(queries, candidates):
+    # Count document frequencies once for the authorized scope, not once per result.
+    tokens = {key: Counter(jieba.cut(row['text'].lower())) for key, row in candidates.items()}
+    frequencies = Counter(term for words in tokens.values() for term in words)
+    avg = max(sum(words.total() for words in tokens.values()) / len(tokens), 1)
+    rankings = []
+    for query in queries:
+        terms = set(jieba.cut(query.lower()))
+        weights = {
+            term: math.log(1 + (len(tokens) - frequencies[term] + .5) / (frequencies[term] + .5))
+            for term in terms if frequencies[term]
+        }
+        scored = []
+        for key, counts in tokens.items():
+            length_factor = 1.5 * (.25 + .75 * counts.total() / avg)
+            score = sum(weight * counts[term] * 2.5 / (counts[term] + length_factor)
+                        for term, weight in weights.items() if counts[term])
+            if score:
+                scored.append((score, key))
+        rankings.append([key for _, key in sorted(scored, reverse=True)[:15]])
+    return rankings
+
+
+def fuse_ranks(rankings, k):
+    fused = Counter()
+    for ranking in rankings:
+        for position, key in enumerate(ranking, 1):
+            fused[key] += 1 / (k + position)
+    return [key for key, _ in fused.most_common(20)]
 
 
 async def evidence(state, actor, kb_id, question, history, document_id=None, scope=None,
@@ -142,17 +186,7 @@ async def evidence(state, actor, kb_id, question, history, document_id=None, sco
             for hit in hits:
                 raw_scores[hit['__id__']] = max(raw_scores.get(hit['__id__'],-1),float(hit['__metrics__']))
         if snapshot.retrieval.bm25 and allowed:
-            tokens = {key:list(jieba.cut(value['text'].lower())) for key,value in allowed.items()}
-            avg = sum(map(len,tokens.values()))/len(tokens)
-            for query in queries:
-                terms = set(jieba.cut(query.lower()))
-                scored = []
-                for key,words in tokens.items():
-                    counts = Counter(words)
-                    score = sum(math.log(1+(len(tokens)-sum(term in row for row in tokens.values())+.5)/(sum(term in row for row in tokens.values())+.5))*counts[term]*2.5/(counts[term]+1.5*(.25+.75*len(words)/max(avg,1))) for term in terms if counts[term])
-                    if score:
-                        scored.append((score,key))
-                ranks.append([key for _,key in sorted(scored,reverse=True)[:15]])
+            ranks.extend(await asyncio.to_thread(bm25_ranks, queries, allowed))
         graph_file = generation_dir(state.documents, generation) / 'graph_chunk_entity_relation.graphml'
         if graph_file.is_file() and allowed:
             names = await asyncio.to_thread(read_graph_names, graph_file)
@@ -160,13 +194,10 @@ async def evidence(state, actor, kb_id, question, history, document_id=None, sco
                 ranked = graph_rank(query, names, allowed)
                 if ranked:
                     ranks.append(ranked)
-    fused = Counter()
-    for ranking in ranks:
-        for position,key in enumerate(ranking,1):
-            fused[key] += 1/(60+position)
-    ids = [key for key,_ in fused.most_common(20)]
+    ids = fuse_ranks(ranks, snapshot.retrieval.rrf_k)
     config = await state.qa.calibration()
     rerank = snapshot.rerank
+    limit = min(rerank.top_n, len(ids)) if rerank.api_key else 6
     scores = {}
     reason = '向量相关度尚未校准或校准已失效'
     if rerank.api_key and ids:
@@ -175,7 +206,7 @@ async def evidence(state, actor, kb_id, question, history, document_id=None, sco
         if verified.get('validated') and verified.get('fingerprint')==fingerprint:
             try:
                 async with httpx.AsyncClient(timeout=15,transport=state.settings.transport,trust_env=False) as client:
-                    response = await client.post(rerank.base_url+'/rerank',headers={'Authorization':'Bearer '+rerank.api_key.get_secret_value()},json={'model':rerank.model,'query':question,'documents':[candidates[key]['text'] for key in ids],'top_n':6})
+                    response = await client.post(rerank.base_url+'/rerank',headers={'Authorization':'Bearer '+rerank.api_key.get_secret_value()},json={'model':rerank.model,'query':question,'documents':[candidates[key]['text'] for key in ids],'top_n':limit})
                     response.raise_for_status()
                     for item in response.json()['results']:
                         index = item.get('index')
@@ -191,13 +222,13 @@ async def evidence(state, actor, kb_id, question, history, document_id=None, sco
         else:
             reason = '重排分数尚未验证'
     if not scores:
-        for key in ids[:6]:
+        for key in ids[:limit]:
             score = calibrated_score(raw_scores.get(key),config.get('vector'),snapshot.embedding.fingerprint())
             if score is not None:
                 scores[key] = (raw_scores[key],score)
     sources = []
     context = ''
-    for key,(raw,score) in sorted(scores.items(),key=lambda item:-item[1][1]):
+    for key,(raw,score) in sorted(scores.items(),key=lambda item:-item[1][1])[:limit]:
         if score < snapshot.retrieval.threshold:
             continue
         row = candidates[key]

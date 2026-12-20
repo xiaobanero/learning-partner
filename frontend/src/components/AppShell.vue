@@ -201,7 +201,7 @@ watch(() => route.path, async (_, old) => {
   if (!old) return
   await nextTick()
   const current = document.activeElement
-  if (current instanceof HTMLElement && current.closest('header')) return
+  if (paletteOpen.value || (current instanceof HTMLElement && current.closest('header'))) return
   content.value?.focus()
 })
 </script>
@@ -245,7 +245,7 @@ watch(() => route.path, async (_, old) => {
     </aside>
     <main ref="content" tabindex="-1" :inert="menuOpen">
       <p v-if="offline" role="alert">本机服务不可用，请检查服务后刷新页面。</p>
-      <p v-if="waiting">等待管理员完成设置</p>
+      <p v-if="waiting && route.path !== '/onboarding'">等待管理员完成设置</p>
       <slot />
     </main>
     <CommandPalette v-if="paletteOpen" :query="paletteQuery" :loading="paletteLoading"

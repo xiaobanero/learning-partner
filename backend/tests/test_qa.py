@@ -30,6 +30,16 @@ def test_calibration_requires_validated_matching_model():
     assert calibrated_score(.9, config, ['host', 'model', 3]) is None
 
 
+def test_configurable_fusion_and_bm25_ranking():
+    from app.rag.qa import bm25_ranks, fuse_ranks
+
+    ranks = [['a', 'b', 'c', 'd', 'x'], ['e', 'f', 'g', 'h', 'x']]
+    assert fuse_ranks(ranks, 1)[0] == 'a'
+    assert fuse_ranks(ranks, 60)[0] == 'x'
+    docs = {'a': {'text': 'blue blue'}, 'b': {'text': 'blue red'}, 'c': {'text': 'green'}}
+    assert bm25_ranks(['blue', 'red', 'missing'], docs) == [['a', 'b'], ['b'], []]
+
+
 def test_duplicate_scores_are_pooled():
     assert fit_mapping([(.2,0),(.2,1),(.8,1)])[0] == [.2,.5]
 

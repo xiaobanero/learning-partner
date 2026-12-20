@@ -265,7 +265,7 @@ def test_schema_eleven_migrates_to_explanation_without_recreating_tables(local_d
             await database.close()
 
     version, document, folder, tag, skill, lock, columns = asyncio.run(migrated())
-    assert version == 19
+    assert version == 20
     migration = (migrations / "0012_explain.sql").read_text(encoding="utf8")
     assert document == [("旧讲义.txt", "folder-explain")]
     assert folder == [("第一章",)]
@@ -560,6 +560,9 @@ def test_save_note_uses_the_default_title_and_rechecks_permission(monkeypatch, s
         assert revoked.status_code == 200, revoked.text
         opened.cookies.clear()
         assert h.login(opened, "甲", "member-pass")
+        history = opened.get("/api/v1/explain", headers=h.guard(opened))
+        assert history.is_success and done["id"] not in history.text and uploaded["title"] not in history.text
+        assert opened.get(f"/api/v1/explain/{done['id']}", headers=h.guard(opened)).status_code == 403
         blocked = opened.post(f"/api/v1/explain/{done['id']}/save-note", headers=h.guard(opened))
         assert blocked.status_code == 403
         assert blocked.json() == FORBIDDEN

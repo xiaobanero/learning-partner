@@ -224,30 +224,62 @@ onMounted(load)
 </template>
 
 <style scoped>
-.skills { display: grid; gap: 16px; text-align: left; max-width: 1120px; }
-.title, .import, .editor footer { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
-.skills h1 { font-size: 28px; margin-right: auto; }
-.import label, .panel label, .editor label { display: grid; gap: 4px; font-size: 13px; color: var(--subtle); }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-.panel {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
-  display: grid; gap: 10px; min-width: 0;
+.skills { display: grid; gap: 16px; text-align: left; max-width: 1120px; margin: 0 auto; min-width: 0; }
+.title { justify-content: space-between; align-items: center; gap: 12px; }
+.title, .import, .editor footer { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.skills h1 { font-size: 26px; margin-right: auto; }
+.import {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px;
+  box-shadow: 0 1px 2px var(--shadow);
 }
+.import label, .panel label, .editor label { display: grid; gap: 5px; font-size: 12px; font-weight: 500; color: var(--subtle); }
+.import input[type="file"] {
+  max-width: 240px; height: 36px; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--surface); color: var(--text-muted); font: inherit; font-size: 12px;
+}
+.import input[type="file"]::file-selector-button {
+  height: 26px; margin-right: 8px; padding: 0 10px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--surface-muted); color: var(--text); font: inherit; font-size: 12px;
+  cursor: pointer;
+}
+.import input[type="file"]::file-selector-button:hover { background: var(--action-soft); color: var(--action); }
+.skills .source { min-height: 60px; }
+.import button, .panel button, .editor button {
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 8px;
+  padding: 7px 12px; font-size: 13px; color: var(--text); min-height: 36px;
+}
+.import button:not(:disabled):hover, .panel button:not(:disabled):hover, .editor button:not(:disabled):hover {
+  background: var(--action-soft); border-color: var(--chip-line); color: var(--action);
+}
+.import button:disabled, .panel button:disabled, .editor button:disabled { opacity: .5; cursor: default; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.panel {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px;
+  display: grid; gap: 10px; min-width: 0; box-shadow: 0 1px 2px var(--shadow);
+}
+.panel h2 { font-size: 17px; }
 .editor {
-  border: none; border-radius: 12px; padding: 16px; width: min(560px, calc(100% - 32px));
+  border: 1px solid var(--line); border-radius: 14px; padding: 20px; width: min(560px, calc(100% - 32px));
+  background: var(--surface); color: var(--text); box-shadow: 0 24px 80px var(--shadow);
 }
 .editor[open] { display: grid; gap: 10px; }
-.panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; }
+.panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; font-size: 13px; }
 .panel dt { color: var(--subtle); }
 .source {
   margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-muted);
-  border-radius: 8px; padding: 12px; max-width: 100%;
+  border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; max-width: 100%;
+  font-size: 13px; line-height: 1.65;
 }
-textarea, input[type="text"], .editor input { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
-.editor { width: min(560px, calc(100% - 32px)); }
+textarea, input[type="text"], .editor input {
+  width: 100%; font: inherit; font-size: 14px; border: 1px solid var(--line-strong); border-radius: 9px;
+  padding: 8px 10px; color: var(--text); background: var(--surface);
+}
 .editor::backdrop { background: var(--overlay); }
 @media (max-width: 768px) {
   .skills { max-width: 100%; }
   .skills h1 { font-size: 22px; }
+  .title { align-items: flex-start; flex-direction: column; }
+  .import { width: 100%; }
+  .import input[type="file"] { max-width: 100%; width: 100%; }
 }
 </style>

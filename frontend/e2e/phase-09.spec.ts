@@ -16,10 +16,7 @@ test.beforeEach(async ({ request }) => {
   }
   expect((await request.post(settings + '/test/embedding', { data: embedding })).ok()).toBeTruthy()
   expect((await request.put(settings, { data: { embedding, llm: embedding } })).ok()).toBeTruthy()
-  const samples = ['fit', 'holdout'].flatMap(split =>
-    [1, 2, 3].map(n => ({ query: `${split}-${n}`, text: `样本${split}${n}`, split, label: 1 })),
-  )
-  const calibrated = await request.post('/api/v1/qa/calibration', { data: { kind: 'vector', samples } })
+  const calibrated = await request.post('/api/v1/qa/calibration', { data: { kind: 'vector', use_builtin: true } })
   expect(calibrated.ok()).toBeTruthy()
   expect((await calibrated.json()).data.validated).toBe(true)
 })

@@ -482,6 +482,29 @@ def test_space_and_size_limits_record_failure_and_preserve_old_backups(
     assert (first["id"], "done") in statuses
 
 
+def test_shutdown_during_retention_preserves_verified_copy(client, monkeypatch):
+    scheduler = client.app.state.backup_scheduler
+    entered = asyncio.Event()
+
+    async def hold_retention():
+        entered.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(scheduler, "sweep_retention", hold_retention)
+    job_id = run_manual_api(client).json()["data"]["id"]
+
+    async def wait_for_rotation():
+        await asyncio.wait_for(entered.wait(), timeout=15)
+
+    client.portal.call(wait_for_rotation)
+    view = client.get(f"{BACKUPS}/{job_id}").json()["data"]
+    assert view["status"] == "running" and not view["downloadable"]
+    client.portal.call(scheduler.stop)
+    saved = client.get(f"{BACKUPS}/{job_id}").json()["data"]
+    assert saved["status"] == "done" and saved["downloadable"]
+    assert client.get(f"{BACKUPS}/{job_id}/download").status_code == 200
+
+
 def test_retention_rotates_only_service_marked_scheduled_and_defers_conflicts(
     client, local_data
 ):

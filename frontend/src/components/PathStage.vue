@@ -84,28 +84,28 @@ function canAct(task: PathTask) {
 
 <style scoped>
 .path-stage {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
-  padding: 16px; display: grid; gap: 10px; min-width: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 16px 18px; display: grid; gap: 10px; min-width: 0; box-shadow: 0 1px 2px var(--shadow);
 }
 .stage-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .stage-title-wrap { min-width: 0; }
-.stage-head h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.stage-head h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; line-height: 1.5; }
 .stage-meta { margin: 4px 0 0; font-size: 12px; color: var(--text-muted); }
 .stage-status {
-  font-size: 12px; border-radius: 999px; padding: 2px 9px; white-space: nowrap;
+  font-size: 12px; border-radius: 999px; padding: 3px 10px; white-space: nowrap;
   background: var(--surface-muted); color: var(--text-muted); border: 1px solid var(--line);
 }
 .stage-status.doing { background: var(--action-soft); color: var(--action); border-color: var(--action); }
 .stage-status.done { background: var(--success-bg); color: var(--success); border-color: var(--success); }
 .stage-bar {
-  height: 8px; border-radius: 999px; background: var(--surface-muted);
+  height: 7px; border-radius: 999px; background: var(--surface-muted);
   border: 1px solid var(--line); overflow: hidden;
 }
-.stage-bar span { display: block; height: 100%; background: var(--action); }
-.stage-objective { margin: 0; color: var(--text-muted); font-size: 13px; overflow-wrap: anywhere; }
-.stage-tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.stage-bar span { display: block; height: 100%; background: var(--action); border-radius: 999px; }
+.stage-objective { margin: 0; color: var(--text-muted); font-size: 13px; overflow-wrap: anywhere; line-height: 1.65; }
+.stage-tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
 .stage-task {
-  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px;
   display: grid; gap: 6px; background: var(--surface-muted); min-width: 0;
 }
 .stage-task.done { border-color: var(--success); background: var(--success-bg); }

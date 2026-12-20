@@ -1,5 +1,36 @@
 # 学习搭子 · 阶段 26 总体验收记录
 
+## 最新复核 · 2026-12-19
+
+复核对象为 `c4728d8` 加本次工作区修复。原阶段 26 记录保留在下方，原记录中的测试数与 Docker 可用性只代表当时的环境。最终签收仍需人工确认。
+
+[离线点选表](manual-acceptance.html) · [手动测试步骤](manual-acceptance.md) · [合成资料及异常样例](manual-samples.zip)
+
+| 范围 | 本轮证据 |
+| --- | --- |
+| 后端 | Ruff 通过。最终全量 pytest 为 379 项通过，12 条警告，用时 251.97 秒。复跑命令为 `python -m pytest backend/tests -q --tb=short --show-capture=no --disable-warnings -o faulthandler_timeout=60`。 |
+| 浏览器 | Node 20.20.2，Vitest 28 个文件共 90 项通过。vue-tsc 与 Vite 构建通过，Chromium 全套 77 项通过。构建仍有大体积前端资源提示。 |
+| 入库与问答 | 区分向量与对话服务的地址、模型和测试密钥。知识图谱通过对话模型按结构化提示抽取，未配置或出错时保留向量。界面使用内置正负样本执行向量与重排校准，验证后走资料问答。RRF 和 Top N 遵循保存值。外部模型及搜索使用替身。 |
+| 手动材料 | 浏览器核验 50 个用例的本地保存、筛选、记录下载、清空、1440 和 390 像素宽度。空目录实测首页显示工作台，点击「首启向导」进入引导页，缺少向量模型时点击校准给出提示。14 个合成文件中，按实际 MIME 类型将 9 份首批正常资料通过上传接口分别写入两个临时库，使用本地模型替身，8 + 1 份全部完成索引。无文本层 PDF 给出暂不支持 OCR 的预期提示。 |
+| 本机部署 | WSL StudyBuddy 的 Docker 29.1.3、Compose 2.40.3。两套配置通过 config --quiet。直接跨盘构建遇到 npm 网络超时，独立构建目录首次 pip 下载超时。增加 pip 缓存和超时重试后，用相同构建源在 WSL 临时目录构建成功。本机 Compose 使用独立项目、空命名卷、回环 18827 端口与关闭自动重启的覆盖配置。健康检查通过，空卷确认后执行 seed，强制重建容器后仍有 3 文档、20 题、1 路径。验收镜像 ID 为 `sha256:a167183a84e6a58bbebb9776c1b75c8084e435094baff06246740cba8d99b126`，临时容器、镜像及卷已回收。 |
+| 备份与迁移 | 独立临时目录分别作为源与目标，走应用接口。连续执行两次 seed，立即备份并下载，ZIP 完整性检查通过且无 .secret。预检后新建导入，返回 verified 并提示重新配置凭证。目标重开后 1 库、3 文档、20 题、1 路径与源相同。另有 14 项备份调度测试通过，包含清理期间关闭服务后副本仍可下载。 |
+
+**本轮排除的问题**
+
+- 图谱重命名按带作用域的完整节点 ID 检查冲突。避免同名覆盖，保留确认合并途径。
+- 修复初次路由跳转抢键盘焦点、等待提示重复和新建会话失败时提交状态错误。搜索结果新增单份资料提问入口，跳转时不自动发送。
+- 检索时复用同一授权范围内的文档频率，避免逐结果重复遍历。未校准的相关度不得冒充有效命中。自定义校准要求拟合与验证两组都覆盖正负例。
+- 已验证的备份在轮换期间停服时保留。完成状态等清理结束再对外显示。浏览器文件夹移动用例等待保存和刷新完成，微信去重用例等待批次游标入库并确保关闭模拟轮询。
+- 测试中曾出现资源繁忙下基准脚本服务启动超时。原时间限制下单测复跑通过。测试使用临时目录，未写入用户正式业务库。
+
+**仍待外部验收**
+
+在真实环境核对模型输出、费用与性能，真实站点 HTTPS 邀请、逐库授权和撤权，微信扫码、消息时延及过期，生产规模备份恢复和跨机器账号归属。详见手动清单 E–H。保留失败或受阻状态，勿用本机替身结果签收。
+
+---
+
+## 原阶段 26 记录
+
 **日期** · 2026-12-19（自动化部分；最终手动签收待用户确认）
 
 **版本** · 基线提交 `18a3136` + 阶段 26 改动；后端/前端版本 `0.1.0`；数据库版本 `19`（迁移 `0001`–`0019`）
@@ -83,7 +114,7 @@
 | F-18 | §6.14 | 阶段 24 | 管理员 | `/settings/data` 自动备份时间/时区/目录/保留份数、立即备份、输入 RESTORE 恢复与恢复前副本、失败徽标 | 阶段 24 通过；调度/留存/空间/恢复确认回归通过；**真实定时包恢复待手动验收** | `phase-24-scheduled-backups.md#验收记录`、`test_backup_scheduler.py`、`phase-24.spec.ts` |
 | F-19 | §6.15、§8.17 | 阶段 09 | 管理员、成员 | `/reader/:id` 左右 55/45 分栏、键盘调整、768 Tab、选区提问/笔记/讲解/复制、收藏、下载原件与撤权中断 | 阶段 09 通过并由阶段 15 补齐讲解联动；release E2E 分区比例/选区讲解/收藏通过；下载撤权 precheck 修复通过 | `phase-09-reader.md#验收记录`、`test_reader.py`、`phase-09.spec.ts`、`test_release_security.py`、`release.spec.ts` |
 | F-20 | §6.20、§8.20 | 阶段 11 | 管理员、成员 | 任意页面 Ctrl+K 打开命令面板，键盘切换页面/文档标题/片段并在当前授权范围执行 | 阶段 11 通过；`test_palette.py` 与 `phase-11.spec.ts` 通过（已知偶发焦点超时，隔离复跑通过） | `phase-11-command-palette.md#验收记录`、`test_palette.py`、`phase-11.spec.ts` |
-| F-21 | §6.19、§8.18 | 阶段 10 | 管理员、成员 | 空环境管理员访问 `/` 进入三步向导；成员等待提示；导入/删除示例库；seed 幂等 20 题与一条路径 | 阶段 10 通过；release E2E 两次 seed 后示例库 3 文档/20 题/1 路径；向导回归通过 | `phase-10-onboarding.md#验收记录`、`test_onboarding.py`、`phase-10.spec.ts`、`test_release_security.py`、`release.spec.ts` |
+| F-21 | §6.19、§8.18 | 阶段 10 | 管理员、成员 | 空环境管理员访问 `/` 显示工作台，点击「首启向导」进入三步向导；成员等待提示；导入/删除示例库；seed 幂等 20 题与一条路径 | 阶段 10 通过；release E2E 两次 seed 后示例库 3 文档/20 题/1 路径；向导回归通过 | `phase-10-onboarding.md#验收记录`、`test_onboarding.py`、`phase-10.spec.ts`、`test_release_security.py`、`release.spec.ts` |
 | F-22 | §6.21、§8.19 | 阶段 04 | 管理员、成员、未登录 | 公网 HTTPS 邀请/激活/登录 Cookie 属性；逐库授权、撤权与恢复；同库私人记录隔离；停用注销会话与微信绑定 | 阶段 04 通过；`test_auth.py`/`test_access.py`/`test_release_security.py`/`phase-04.spec.ts` 覆盖；真实域名证书待手动 | `phase-04-access-control.md#验收记录`、`test_auth.py`、`test_access.py`、`test_release_security.py`、`phase-04.spec.ts` |
 | F-23 | §6.18 | 阶段 13 | 管理员、成员 | 删除文档立即移出检索，回收站查看/还原/彻底删除；清理避让导出与备份 | 阶段 13 通过；`test_recycle.py`/`test_document_lifecycle.py` 通过 | `phase-13-document-lifecycle.md#验收记录`、`test_recycle.py`、`test_document_lifecycle.py`、`phase-13.spec.ts` |
 | F-24 | §6.16 | 阶段 12 | 管理员、成员 | 多层文件夹新建/拖拽移动/删除子项、标签维护；在搜索/阅读/出题/导图按目录标签过滤 | 阶段 12 通过；`test_organization.py`、联动阶段回归通过 | `phase-12-organization.md#验收记录`、`test_organization.py`、`phase-12.spec.ts` |
@@ -100,7 +131,7 @@
 | ② 搜索高亮且 <500ms | 高亮片段、原文定位；万级 P95 <500ms | `test_search.py`、`release.spec.ts` 高亮与定位原文；阶段 07 通过；万级 P95 自动未执行 | 替身功能通过；真实 P95 **待手动验收** |
 | ③ 三问分别命中库/联网/常识，前缀逐字一致 | A→B→C 顺序、附录 A 逐字、common 追加核实提示 | `test_qa.py`、`test_qa_stream.py`、`release.spec.ts` KB 命中与来源；阶段 08 通过；Tavily 关闭时常识回退 | 替身/关闭联网分支通过；真实联网与真实模型分支 **待手动确认** |
 | ④ 刷新后记录仍在 | 会话/消息/笔记/学习记录持久化 | `release.spec.ts` QA 刷新后保留；`test_qa_stream.py`、`test_notes.py` 持久化 | 通过 |
-| ⑤ 本机 Compose 启动可用，未配置管理员进向导 | 回环端口、健康、首启向导 | `phase-01.spec.ts`、`phase-10.spec.ts`、`test_foundation.py`；Compose YAML PyYAML 校验通过；阶段 01 曾真实重建容器 | **Docker CLI 不可用，空卷 Compose 重演待手动** |
+| ⑤ 本机 Compose 启动可用，管理员按需点击按钮进入向导 | 回环端口、健康、首启向导 | `phase-01.spec.ts`、`phase-10.spec.ts`、`test_foundation.py`；Compose YAML PyYAML 校验通过；阶段 01 曾真实重建容器 | **Docker CLI 不可用，空卷 Compose 重演待手动** |
 | ⑥ 公网真实 HTTPS 完成邀请/逐库授权/撤权/恢复 | 登录 Cookie、成员隔离、撤权与恢复、错误可辨认 | `phase-04.spec.ts`（本地 HTTPS 测试服务器）、`test_auth.py`、`test_access.py`、`test_release_security.py`；阶段 04 用户确认 | 本地 HTTPS 自动化通过；**真实域名/受信证书待手动验收** |
 
 ### 4.2 M2（P1，9 项）

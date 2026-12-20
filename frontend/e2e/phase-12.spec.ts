@@ -115,6 +115,7 @@ test('drag, filter, and reject an illegal folder move', async ({ page }) => {
   await page.getByRole('button', { name: '整理文件夹' }).click()
   await page.getByRole('dialog', { name: '整理文件夹' }).locator('select').selectOption(target)
   await page.getByRole('button', { name: '移动到这里' }).click()
+  await expect(page.getByRole('dialog', { name: '整理文件夹' })).toBeHidden()
   await expect(page.locator(`[data-folder-id="${movable}"]`)).toBeVisible()
   const moved = await (await page.request.get('/api/v1/folders?kb_id=' + kbId)).json()
   const placed = findFolder(moved.data.folders, movable)

@@ -401,7 +401,8 @@ class BotService:
             return
         text = ILinkClient.extract_text(msg)
         sender = ILinkClient.extract_sender(msg)
-        if not sender or not text:
+        files = ILinkClient.extract_files(msg)
+        if not sender or not (text or files):
             return
         context_token = ILinkClient.extract_context_token(msg)
         message_id = ILinkClient.extract_message_id(msg)
@@ -409,10 +410,13 @@ class BotService:
             return
         try:
             await self.log_event(
-                "in", text, user_id=sender, kind="inbound", secrets=(context_token,)
+                "in", f"收到 {len(files)} 个文件" if files else text, user_id=sender, kind="inbound", secrets=(context_token,)
             )
             if self.handler is not None:
-                await self.handler(sender, text, context_token, message_id, self)
+                if files:
+                    await self.handler(sender, text, context_token, message_id, self, files=files)
+                else:
+                    await self.handler(sender, text, context_token, message_id, self)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - handler failures stay inside the channel

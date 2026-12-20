@@ -28,6 +28,13 @@ async def detail(request: Request, explanation_id: str):
     return ok(await request.app.state.explain.detail(actor, explanation_id))
 
 
+@router.delete("/{explanation_id}")
+async def remove(request: Request, explanation_id: str):
+    actor = await require_user(request)
+    await request.app.state.explain.forget(actor, explanation_id)
+    return ok({})
+
+
 @router.post("/{explanation_id}/save-note")
 async def save_note(request: Request, explanation_id: str):
     actor = await require_user(request)

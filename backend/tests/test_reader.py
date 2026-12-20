@@ -29,7 +29,7 @@ def client(app):
         }).is_success
         assert client.put("/api/v1/settings", json={"embedding": {
             "base_url": "https://local.test/v1", "model": "alpha", "api_key": "sk-private"
-        }}).is_success
+        }, "llm": {"base_url": "https://chat.test/v1", "model": "chat", "api_key": "mock-chat-key"}}).is_success
         yield client
 
 

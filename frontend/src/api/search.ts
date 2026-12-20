@@ -32,7 +32,7 @@ export function incomingQuery(value: unknown) {
   return ''
 }
 
-export async function searchDocuments(body: {
+export interface SearchFilters {
   q: string
   kb_ids?: string[]
   top_k?: number
@@ -40,6 +40,15 @@ export async function searchDocuments(body: {
   date_range?: { start?: string; end?: string }
   folder_id?: string
   tags?: string[]
-}) {
+}
+
+export interface SearchRecord {
+  id: string
+  created_at: string
+  filters: SearchFilters
+  hit_count: number
+}
+
+export async function searchDocuments(body: SearchFilters) {
   return api<SearchResult>('/api/v1/search', 'POST', body)
 }

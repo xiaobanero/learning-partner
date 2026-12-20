@@ -1,20 +1,21 @@
 # 学习搭子
 
-个人知识库与 AI 学习助手。在[系统设置](http://127.0.0.1:8000/settings)中测试并保存向量模型后，打开[知识库](http://127.0.0.1:8000/libraries)新建、切换和管理不同主题的库。每个库独立保存索引配置和文件目录。文档导入与实际重建将在阶段 05 接入。
+个人知识库与 AI 学习助手，支持资料导入、搜索、原文阅读、知识问答、笔记、讲解、图谱、导图、自测、错题复习与学习路径。管理员可配置成员逐库授权、技能、数据迁移、定时备份和微信通道。
 
-## 启动
+## 启动与首次使用
 
-准备 Python 3.12 和 Node.js 20。Windows 在项目根目录运行 `./start.bat`，Linux 运行 `bash start.sh`，然后打开 http://127.0.0.1:8000/ 。Docker Compose 的启动及持久化配置见[运行手册](docs/runbook.md)。
+准备 Python 3.12 和 Node.js 20。在项目根目录下，Windows 运行 `.\start.bat`，Linux 运行 `bash start.sh`，打开[本机首页](http://127.0.0.1:8000/)。脚本只在静态首页缺失时自动构建前端。更新源码后先运行 `npm --prefix frontend ci` 和 `npm --prefix frontend run build`，再重启服务。
 
-当前服务仅供本机使用，公网邀请与权限控制尚待后续阶段实现。
+1. 首页默认打开工作台。管理员点击「首启向导」开始配置，已保存且自检通过的模型可直接沿用。首次使用可在向导或[系统设置](http://127.0.0.1:8000/settings)分别测试并保存对话、嵌入模型。重排与联网可按需开启。图谱抽取使用对话模型，开启仅向量模式时跳过抽取。
+2. 进入「系统设置 → 检索」，保存阈值后校准向量评分。配置了重排时，选择服务商规定的评分格式并校准重排评分。校准会向所选服务发送 6 组内置样本。模型或阈值变更后核对验证状态。没有通过验证的分数不能用于知识库命中判定。
+3. 创建[知识库](http://127.0.0.1:8000/libraries)，导入文档，等待索引就绪。搜索片段后打开原文或围绕资料提问，核对来源。旧文档如因图谱抽取失败显示部分就绪，先确认模型配置，再按需要重新抽取。
 
-## 项目文档
+本机模式使用管理员身份，仅供回环地址访问。公网使用独立的 HTTPS 入口、应用登录、邀请和逐库授权。部署、升级与恢复按[运行手册](docs/runbook.md)操作，不要把本机服务直接映射到公网。
 
-- [需求文档](学习搭子-项目需求文档.md)
-- [26 阶段开发计划](docs/plans/2026-12-11-study-buddy/study-buddy.md)
-- [阶段 01 验收记录与截图](docs/plans/2026-12-11-study-buddy/phase-01-foundation.md#验收记录)
-- [阶段 02 验收与联动范围](docs/plans/2026-12-11-study-buddy/phase-02-model-settings.md)
-- [阶段 03 多知识库管理](docs/plans/2026-12-11-study-buddy/phase-03-knowledge-bases.md)
-- [运行与测试手册](docs/runbook.md)
+## 验收与开发文档
 
-代码包含 Vue 前端、FastAPI 后端、SQLite 初始化及迁移、自动化测试和 Docker 配置。依赖目录、运行数据、密钥及本地参考 ZIP 包不纳入版本控制。
+- [手动验收清单](docs/manual-acceptance.md) · [验收样例包](docs/manual-samples.zip) · [离线点选表](docs/manual-acceptance.html)（保存后用浏览器打开）
+- [自动化结果和待实测事项](docs/acceptance.md) · [发布交付清单](docs/release-checklist.md)
+- [项目需求](学习搭子-项目需求文档.md) · [26 阶段开发计划](docs/plans/2026-12-11-study-buddy/study-buddy.md)
+
+项目使用 Vue、FastAPI 和 SQLite。依赖目录、运行数据、密钥及本地参考 ZIP 包不纳入版本控制。

@@ -29,6 +29,9 @@ def test_same_name_private_graphs_stay_in_member_partition(monkeypatch, static, 
     with h.public_client(monkeypatch, static) as opened:
         h.login(opened)
         opened.app.state.settings.transport, _ = h.scoring_transport()
+        assert opened.put("/api/v1/settings", json={"llm": {
+            "base_url": "https://chat.test/v1", "model": "chat", "api_key": "mock-chat-key"
+        }}, headers=h.guard(opened)).is_success
         shared = h.make_library(opened, '共享概念')
         opened.app.state.settings.transport, _ = h.scoring_transport()
         h.upload_text(opened, shared['id'], '共享.txt', '共同概念', headers=h.guard(opened))
@@ -76,7 +79,7 @@ def graph_transport(payloads, default=None):
                 200, json={"data": [{"embedding": h.vector_for(text)} for text in texts]}
             )
         state["chat"] += 1
-        prompt = (body.get("messages") or [{}])[0].get("content", "")
+        prompt = (body.get("messages") or [{}])[-1].get("content", "")
         payload = payloads(prompt) if callable(payloads) else next(
             (value for key, value in payloads.items() if key in prompt), fallback
         )
@@ -136,6 +139,9 @@ def test_relation_without_visible_endpoint_evidence_is_hidden(monkeypatch, stati
     with h.public_client(monkeypatch, static) as opened:
         h.login(opened)
         opened.app.state.settings.transport, _ = graph_transport({})
+        assert opened.put("/api/v1/settings", json={"llm": {
+            "base_url": "https://chat.test/v1", "model": "chat", "api_key": "mock-chat-key"
+        }}, headers=h.guard(opened)).is_success
         shared = h.make_library(opened, "共享图谱")
         opened.app.state.settings.transport, _ = graph_transport({
             "共享文本": {"entities": [{"name": "公共", "type": "概念"}], "relations": []},

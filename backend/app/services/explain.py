@@ -205,23 +205,39 @@ class Explain:
     async def listing(self, actor, kb_id=None):
         if kb_id:
             await self.state.access.require_library(actor, kb_id)
-        return await self.rows(
-            """SELECT id, document_id, kb_id, target, level, status, skill_id, skill_version
-               FROM explanation
-               WHERE owner_id=? AND (? IS NULL OR kb_id=?)
-               ORDER BY created_at, rowid""",
+        visible = {kb["id"] for kb in await self.state.libraries.visible(actor)}
+        rows = await self.rows(
+            """SELECT e.id, e.document_id, e.kb_id, e.target, e.level, e.status, e.skill_id,
+                      e.skill_version, e.created_at, d.title, substr(e.markdown,1,100) AS preview
+               FROM explanation e JOIN document d ON d.id=e.document_id AND d.kb_id=e.kb_id
+               WHERE e.owner_id=? AND (? IS NULL OR e.kb_id=?) AND d.deleted_at IS NULL
+                 AND (d.visibility='shared' OR d.owner_id=e.owner_id)
+               ORDER BY e.created_at DESC, e.rowid DESC""",
             (actor.id, kb_id, kb_id),
         )
+        return [row for row in rows if row["kb_id"] in visible]
 
     async def detail(self, actor, explanation_id):
         rows = await self.rows("SELECT * FROM explanation WHERE id=?", (explanation_id,))
         if not rows or rows[0]["owner_id"] != actor.id:
             raise AccessDenied()
         try:
-            await self.state.access.require_library(actor, rows[0]["kb_id"])
+            await self._current_access(actor, rows[0]["document_id"], rows[0]["kb_id"])
         except (AccessDenied, LibraryError):
             raise ExplainError(403, "没有操作权限") from None
-        return self.present(rows[0])
+        result = self.present(rows[0])
+        if result["status"] == "done":
+            parsed = parse_explanation(result["markdown"])
+            result["sections"] = [{"heading": name.removeprefix("## "), "text": parsed["sections"][name]}
+                                  for name in HEADINGS]
+            result["followups"] = parsed["followups"]
+        return result
+
+    async def forget(self, actor, explanation_id):
+        await self.detail(actor, explanation_id)
+        await self.write(
+            "DELETE FROM explanation WHERE id=? AND owner_id=? AND status='done'", (explanation_id, actor.id),
+        )
 
     async def save_note(self, actor, explanation_id):
         rows = await self.rows("SELECT * FROM explanation WHERE id=?", (explanation_id,))

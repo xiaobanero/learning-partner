@@ -2,61 +2,98 @@
   font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   color: var(--text);
   background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 * { box-sizing: border-box; }
 body, h1, h2, h3, p { margin: 0; }
+body { line-height: 1.5; min-height: 100vh; }
 a, button { display: flex; align-items: center; color: inherit; text-decoration: none; }
 svg.lucide { width: 19px; height: 19px; stroke-width: 1.8; flex-shrink: 0; }
 button {
-  border: 0; background: transparent; border-radius: 7px; padding: 8px;
+  border: 0; background: transparent; border-radius: 8px; padding: 8px;
   color: var(--subtle); font: inherit; font-size: 14px; cursor: pointer;
 }
 button:disabled { cursor: default; }
-a:focus-visible, button:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
-button:not(:disabled):hover, .back:hover { background: var(--action-soft); color: var(--action); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--focus); outline-offset: 1px;
+}
+button:not(:disabled):not([class*="primary"]):not(.submit):not(.generate):hover, .back:hover {
+  background: var(--action-soft); color: var(--action);
+}
+button[class*="primary"]:not(:disabled):hover, button.submit:not(:disabled):hover, button.generate:not(:disabled):hover {
+  color: var(--on-action);
+}
 .small-only { display: none; }
-.shell { --rail: 220px; --bar: 64px; }
-header {
-  display: flex; align-items: center; gap: 18px; background: var(--surface); height: var(--bar);
-  border-bottom: 1px solid var(--line); padding: 0 24px; position: sticky; z-index: 2; top: 0;
+.shell { --rail: 224px; --bar: 64px; }
+.shell > header {
+  display: flex; align-items: center; gap: 14px; background: var(--surface); height: var(--bar);
+  border-bottom: 1px solid var(--line); padding: 0 20px; position: sticky; z-index: 20; top: 0;
+  box-shadow: 0 8px 24px -24px var(--shadow);
 }
-.brand { gap: 10px; font-size: 19px; font-weight: 700; letter-spacing: .02em; width: 149px; }
-.mark { display: grid; place-items: center; background: var(--action); color: var(--on-action); width: 32px; height: 32px; border-radius: 9px; }
-.mark svg { width: 21px; height: 21px; }
-.library { gap: 8px; }
-.library svg:last-child { width: 14px; }
-.command {
-  width: clamp(200px, 24vw, 360px); background: var(--surface-muted); padding: 7px 11px;
-  margin-left: auto; border: 1px solid var(--line); gap: 10px; font-size: 13px;
+.shell > header .brand {
+  gap: 10px; font-size: 19px; font-weight: 700; letter-spacing: .01em; width: 149px; flex: none;
 }
-kbd { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; font: 12px/20px monospace; padding: 0 5px; margin-left: auto; }
-.status { display: flex; align-items: center; color: var(--subtle); font-size: 13px; gap: 7px; }
-.status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
-.status.ready::before { background: var(--success); }
-aside {
-  position: fixed; left: 0; top: var(--bar); bottom: 0; z-index: 1; width: var(--rail);
-  padding: 14px 12px; background: var(--surface); border-right: 1px solid var(--line);
+.shell > header .mark {
+  display: grid; place-items: center; background: var(--action); color: var(--on-action);
+  width: 34px; height: 34px; border-radius: 10px;
+  box-shadow: 0 6px 16px -8px var(--action);
+}
+.shell > header .mark svg { width: 21px; height: 21px; }
+.shell > header .library { gap: 8px; }
+.shell > header .library svg:last-child { width: 14px; }
+.shell > header .command {
+  width: clamp(200px, 24vw, 380px); background: var(--surface-muted); padding: 8px 12px;
+  margin-left: auto; border: 1px solid var(--line); gap: 10px; font-size: 13px; border-radius: 10px;
+  color: var(--text-muted);
+}
+.shell > header .command:not(:disabled):hover {
+  background: var(--surface); border-color: var(--line-strong); color: var(--text);
+}
+.shell > header .command kbd { color: var(--text-muted); background: var(--surface); }
+kbd { background: var(--surface); border: 1px solid var(--line); border-radius: 5px; font: 12px/20px monospace; padding: 0 5px; margin-left: auto; }
+.shell > header .status { display: flex; align-items: center; color: var(--subtle); font-size: 13px; gap: 7px; padding: 6px 8px; border-radius: 8px; }
+.shell > header .status:hover { color: var(--text); background: var(--surface-muted); }
+.shell > header .status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
+.shell > header .status.ready::before { background: var(--success); }
+.shell > aside {
+  position: fixed; left: 0; top: var(--bar); bottom: 0; z-index: 10; width: var(--rail);
+  padding: 16px 12px 12px; background: var(--surface); border-right: 1px solid var(--line);
   display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin;
 }
-nav h2 { font-size: 12px; font-weight: 500; color: var(--subtle); padding: 5px 14px 6px; }
-nav section + section { margin-top: 12px; }
-nav a, .mode {
-  height: clamp(34px, 4.4vh, 42px); gap: 12px; border-radius: 7px; padding: 0 14px; font-size: 14px;
+.shell > aside nav h2 {
+  font-size: 11px; font-weight: 600; letter-spacing: .08em; color: var(--subtle); padding: 4px 12px 6px;
 }
-nav a:hover { background: var(--surface-muted); color: var(--action); }
-nav a.router-link-active { background: var(--action-soft); color: var(--action); font-weight: 600; }
-.mode {
+.shell > aside nav section + section { margin-top: 14px; }
+.shell > aside nav a, .shell > aside .mode {
+  height: clamp(34px, 4.4vh, 40px); gap: 11px; border-radius: 9px; padding: 0 12px; font-size: 14px;
+  color: var(--text-muted);
+}
+.shell > aside nav a svg { color: var(--subtle); }
+.shell > aside nav a:hover { background: var(--surface-muted); color: var(--text); }
+.shell > aside nav a:hover svg { color: var(--action); }
+.shell > aside nav a.router-link-active { background: var(--action-soft); color: var(--action); font-weight: 600; }
+.shell > aside nav a.router-link-active svg { color: var(--action); }
+.shell > aside .mode {
   display: flex; align-items: center; margin-top: auto; padding-top: 14px; min-height: 44px;
   border-top: 1px solid var(--line); border-radius: 0; color: var(--subtle); font-size: 13px;
 }
-main { margin-left: var(--rail); padding: clamp(24px, 3vw, 48px); outline: none; }
+.shell > main {
+  margin-left: var(--rail); padding: clamp(20px, 2.4vw, 34px) clamp(16px, 2.4vw, 36px);
+  outline: none; min-height: calc(100vh - var(--bar));
+}
 [role=alert] { color: var(--danger); margin-bottom: 20px; }
-.page { max-width: 1120px; margin: auto; }
+.page { max-width: 1120px; margin: 0 auto; }
+.page-heading { margin-bottom: 18px; }
+.page-heading h1 { margin: 0; }
+.page-heading p, .page-lead {
+  margin-top: 6px; color: var(--subtle); font-size: 14px; line-height: 1.7;
+}
 .intro {
   display: flex; align-items: center; justify-content: space-between; min-height: 176px;
   border-radius: 15px; padding: 18px 4%; background: var(--intro-bg); border: 1px solid var(--intro-line);
 }
-h1 { font-size: 28px; display: inline-block; vertical-align: middle; line-height: 1.4; }
+h1 { font-size: 28px; display: inline-block; vertical-align: middle; line-height: 1.35; letter-spacing: -.01em; }
 .phase.el-tag {
   display: inline-flex; vertical-align: middle; margin-left: 14px; background: var(--surface-translucent);
   border-color: var(--chip-line); color: var(--chip-text); padding: 0 10px; height: 26px;
@@ -83,32 +120,32 @@ h3 { font-size: 16px; margin-bottom: 8px; }
 .directory svg.arrow { width: 16px; color: var(--text-muted); }
 .back { color: var(--action); gap: 8px; width: fit-content; margin-top: 24px; padding: 8px; border-radius: 6px; font-size: 14px; }
 @media(min-width: 960px) {
-  .compact { --rail: 72px; }
-  .compact nav span, .compact nav h2, .compact .mode span { display: none; }
-  .compact nav section + section { border-top: 1px solid var(--line); padding-top: 8px; }
+  .shell.compact { --rail: 72px; }
+  .shell.compact > aside nav span, .shell.compact > aside nav h2, .shell.compact > aside .mode span { display: none; }
+  .shell.compact > aside nav section + section { border-top: 1px solid var(--line); padding-top: 8px; }
 }
 @media(max-width: 959px) {
-  .desk, aside { display: none; }
+  .desk, .shell > aside { display: none; }
   .small-only { display: flex; }
-  header { gap: 10px; padding: 0 16px; }
-  .brand { width: auto; }
-  main { margin-left: 0; }
-  .opened aside { display: flex; top: 0; width: min(80vw, 280px); z-index: 4; }
-  .opened .shade { position: fixed; inset: 0; background: var(--overlay); z-index: 3; }
-  .opened aside button { align-self: flex-end; }
+  .shell > header { gap: 10px; padding: 0 16px; }
+  .shell > header .brand { width: auto; }
+  .shell > main { margin-left: 0; }
+  .shell.opened > aside { display: flex; top: 0; width: min(80vw, 280px); z-index: 40; }
+  .shell.opened > .shade { position: fixed; inset: 0; background: var(--overlay); z-index: 30; }
+  .shell.opened > aside button { align-self: flex-end; }
   .directory section { padding: 18px 18px 10px; }
   .intro { min-height: 155px; }
 }
 @media(max-width: 735px) {
-  .status, .command { display: none; }
-  .library { margin-left: auto; }
+  .shell > header .status, .shell > header .command { display: none; }
+  .shell > header .library { margin-left: auto; }
   .directory { grid-template-columns: 1fr; gap: 14px; }
   .intro { padding: 24px; }
   .books { display: none; }
   h1 { font-size: 22px; }
-  header { padding: 0 8px; gap: 5px; }
-  .brand { font-size: 16px; gap: 6px; }
-  main { padding: 16px; }
+  .shell > header { padding: 0 8px; gap: 5px; }
+  .shell > header .brand { font-size: 16px; gap: 6px; }
+  .shell > main { padding: 16px; }
 }
 .kb-dialog {
   width: min(460px, calc(100% - 32px)); padding: 26px; border: none; border-radius: 16px;

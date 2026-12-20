@@ -49,6 +49,17 @@ def test_merge_marks_manual_and_combines_descriptions():
         raise AssertionError('自环边应被拒绝')
 
 
+def test_qualified_rename_collision_rejected():
+    import pytest
+
+    from app.services.graph_edits import GraphEditError, _operation
+
+    graph = {"nodes": {"shared:甲": {}, "shared:乙": {}}, "edges": {}}
+    with pytest.raises(GraphEditError) as error:
+        _operation(graph, {"action": "rename", "source": "shared:甲", "target": " 乙 "})
+    assert error.value.status == 409
+
+
 def test_conflicting_rename_preview_is_read_only(client):
     kb=h.h.library(client)
     h.h.upload_text(client,kb['id'],'concept.txt','青松算法通过缓存提升速度。')
@@ -463,6 +474,9 @@ def test_member_cannot_edit_and_unauthorized_library_is_hidden(monkeypatch, stat
     with h.h.public_client(monkeypatch, static) as opened:
         h.h.login(opened)
         opened.app.state.settings.transport, _ = h.graph_transport({})
+        assert opened.put("/api/v1/settings", json={"llm": {
+            "base_url": "https://chat.test/v1", "model": "chat", "api_key": "mock-chat-key"
+        }}, headers=h.h.guard(opened)).is_success
         shared = h.h.make_library(opened, '共享编辑')
         private = h.h.make_library(opened, '未授权')
         opened.app.state.settings.transport, _ = h.graph_transport({

@@ -11,7 +11,7 @@ const start = snippet.indexOf('主轴')
 test('hit text is escaped and marked from snippet offsets', async () => {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/reader/:id', component: { template: '<div />' } }],
+    routes: ['/reader/:id', '/qa', '/explain'].map(path => ({ path, component: { template: '<div />' } })),
   })
   const app = createSSRApp(SearchHit, {
     hit: {
@@ -35,6 +35,7 @@ test('hit text is escaped and marked from snippet offsets', async () => {
   expect(html).toContain('href="/reader/doc-1?chunk=chunk-1"')
   expect(html).toContain('定位原文')
   expect(html).toContain('讲解这段')
+  expect(html).toContain('href="/qa?kb_id=kb-1&amp;document_id=doc-1&amp;from_search=1"')
   expect(html).toContain('href="/explain?document_id=doc-1&amp;chunk_id=chunk-1&amp;target=chunk"')
   expect(html).not.toContain('disabled')
   expect(html).toContain('P12')

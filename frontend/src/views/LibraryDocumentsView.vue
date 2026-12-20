@@ -431,8 +431,11 @@ watch([status, kind, title], () => {
               <tr>
                 <td><input type="checkbox" :checked="selected.includes(item.id)" :aria-label="'选择 ' + item.title" @change="toggle(item.id)" /></td>
                 <td class="doc-name">
-                  <RouterLink :to="'/documents/' + item.id + '/preview'">{{ item.title }}</RouterLink>
-                  <RouterLink :to="'/explain?document_id=' + item.id + '&target=document'">整篇讲解</RouterLink>
+                  <RouterLink class="doc-title-link" :to="'/documents/' + item.id + '/preview'">{{ item.title }}</RouterLink>
+                  <div class="doc-actions">
+                    <RouterLink :to="'/explain?document_id=' + item.id + '&target=document'">整篇讲解</RouterLink>
+                    <button v-if="canEdit || item.visibility === 'personal'" type="button" @click="trash(item)">移入回收站</button>
+                  </div>
                   <DocumentVersionGroup
                     v-if="groupOf(item.id)"
                     :title="item.title"
@@ -442,15 +445,14 @@ watch([status, kind, title], () => {
                     :notice="switchingGroup === groupOf(item.id)!.id ? versionNotice : ''"
                     @switch="activateVersion(groupOf(item.id)!.id, $event)"
                   />
-                  <button v-if="canEdit || item.visibility === 'personal'" type="button" @click="trash(item)">移入回收站</button>
                 </td>
-                <td>{{ item.doc_type.toUpperCase() }}</td>
-                <td>{{ formatSize(item.size_bytes) }}</td>
-                <td>
+                <td class="nowrap"><span class="type-chip">{{ item.doc_type.toUpperCase() }}</span></td>
+                <td class="nowrap">{{ formatSize(item.size_bytes) }}</td>
+                <td class="status-cell">
                   <IngestionProgress :id="item.id" :status="item.status" @done="load" />
-                  <span v-if="item.warning">{{ item.warning }}</span>
+                  <span v-if="item.warning" class="warning-text">{{ item.warning }}</span>
                 </td>
-                <td><time :datetime="item.updated_at || item.created_at">{{ localTime(item.updated_at || item.created_at).slice(0, 16) }}</time></td>
+                <td class="nowrap time-cell"><time :datetime="item.updated_at || item.created_at">{{ localTime(item.updated_at || item.created_at).slice(0, 16) }}</time></td>
               </tr>
               <tr v-if="item.error">
                 <td></td>
@@ -569,32 +571,70 @@ watch([status, kind, title], () => {
 </template>
 
 <style scoped>
-.library-docs { text-align: left; width: 100%; display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.library-docs { text-align: left; width: 100%; display: grid; grid-template-columns: minmax(190px, 240px) minmax(0, 1fr); gap: 16px; align-items: start; }
 .folder-pane, .doc-main, .tree-body, .actions { min-width: 0; }
+.folder-pane {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px;
+  box-shadow: 0 1px 2px var(--shadow);
+}
 .tree-body { display: grid; gap: 10px; }
 .scope, .picked { margin: 0; color: var(--subtle); overflow-wrap: anywhere; }
-.picked { font-size: 13px; margin-top: 4px; }
+.scope { font-size: 12px; line-height: 1.6; }
+.picked { font-size: 13px; }
 .tree-toggle { display: none; }
 .library-docs.narrow { grid-template-columns: 1fr; }
 .library-docs.narrow .tree-toggle { display: inline-flex; }
-.doc-toolbar, .actions, .failure { display: flex; align-items: center; gap: 10px; }
-.doc-toolbar { justify-content: space-between; align-items: flex-start; gap: 16px; }
-.doc-toolbar h2 { font-size: 19px; }
+.doc-toolbar, .actions, .failure { display: flex; align-items: center; gap: 8px; }
+.doc-toolbar { justify-content: space-between; align-items: flex-start; gap: 12px; }
+.doc-toolbar h2 { font-size: 19px; margin: 0; }
 .actions { flex-wrap: wrap; justify-content: flex-end; }
-.actions button, .action-dialog button { border: 1px solid var(--line); background: var(--surface); }
-.doc-primary, .doc-primary:hover { background: var(--action); color: var(--on-action); border-color: transparent; border-radius: 8px; padding: 8px 12px; }
+.actions button, .action-dialog button {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 11px;
+  font-size: 13px; color: var(--text);
+}
+.actions button:not(:disabled):hover, .action-dialog button:not(:disabled):hover {
+  background: var(--action-soft); border-color: var(--chip-line); color: var(--action);
+}
+.doc-primary, .actions .doc-primary:not(:disabled):hover {
+  background: var(--action); color: var(--on-action); border-color: var(--action); border-radius: 8px;
+  padding: 8px 13px; font-weight: 600;
+}
+.doc-primary:not(:disabled):hover { background: var(--action-hover) !important; color: var(--on-action) !important; }
 .doc-primary:disabled { opacity: .6; }
 input[type=file] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.doc-scroll { overflow-x: auto; max-width: 100%; margin-top: 16px; }
-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { color: var(--subtle); font-weight: 600; }
-.doc-name { overflow-wrap: anywhere; min-width: 12em; }
-.doc-name a { color: var(--action); font-weight: 600; }
+.doc-scroll {
+  overflow-x: auto; max-width: 100%; margin-top: 14px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 1px 2px var(--shadow);
+}
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+th {
+  color: var(--text-muted); font-weight: 600; font-size: 12px; background: var(--surface-muted);
+  border-bottom-color: var(--line); white-space: nowrap;
+}
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--surface-muted); }
+.nowrap { white-space: nowrap; }
+.doc-name { overflow-wrap: anywhere; min-width: 13em; line-height: 1.6; }
+.doc-title-link { color: var(--action); font-weight: 600; font-size: 14px; }
+.doc-title-link:hover { text-decoration: underline; }
+.doc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; }
+.doc-actions a, .doc-actions button { padding: 0; font-size: 12px; }
+.doc-actions a { color: var(--action); }
+.doc-actions button { color: var(--danger); background: transparent; border: 0; }
+.doc-actions button:hover { background: transparent; color: var(--danger); text-decoration: underline; }
+.type-chip {
+  display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px;
+  background: var(--action-soft); color: var(--action); font-size: 11px; font-weight: 600; letter-spacing: .02em;
+}
+.status-cell { min-width: 130px; }
+.time-cell { color: var(--text-muted); font-size: 12.5px; }
+.warning-text { display: block; margin-top: 4px; color: var(--warning); font-size: 12px; }
 .failure { color: var(--danger); }
+.failure button { border: 1px solid var(--danger-line); background: var(--danger-bg); color: var(--danger); border-radius: 7px; padding: 3px 9px; font-size: 12px; }
 .action-dialog {
   width: min(460px, calc(100% - 32px)); padding: 26px; border: none; border-radius: 16px;
-  color: inherit; box-shadow: 0 24px 80px var(--shadow);
+  color: inherit; background: var(--surface); box-shadow: 0 24px 80px var(--shadow);
 }
 .action-dialog::backdrop { background: var(--overlay); }
 .action-dialog h2 { font-size: 18px; margin-bottom: 8px; }
@@ -611,5 +651,6 @@ th { color: var(--subtle); font-weight: 600; }
   table { min-width: 920px; }
   .doc-toolbar { flex-direction: column; }
   .actions { justify-content: flex-start; }
+  .folder-pane { padding: 10px; }
 }
 </style>

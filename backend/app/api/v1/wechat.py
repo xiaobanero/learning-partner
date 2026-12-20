@@ -120,6 +120,20 @@ async def messages(request: Request):
     return ok(logs)
 
 
+@router.get("/accounts")
+async def accounts(request: Request):
+    await require_admin(request)
+    rows = await request.app.state.db.conn.execute_fetchall(
+        """SELECT id, username, role FROM app_user
+           WHERE enabled=1
+           ORDER BY CASE role WHEN 'admin' THEN 0 ELSE 1 END, username"""
+    )
+    return ok([
+        {"id": row[0], "username": row[1], "role": row[2]}
+        for row in rows
+    ])
+
+
 @router.get("/allow")
 async def allow_list(request: Request):
     await require_admin(request)

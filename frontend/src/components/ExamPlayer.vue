@@ -214,24 +214,32 @@ function confirmSubmit() {
 .exam-player { display: grid; gap: 14px; min-width: 0; }
 .player-head {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 11px 16px;
+  box-shadow: 0 1px 2px var(--shadow);
 }
 .player-head .hint { margin-left: 8px; color: var(--subtle); font-size: 13px; }
-.timer { font-variant-numeric: tabular-nums; font-weight: 600; }
-.player-head label { margin-left: auto; color: var(--subtle); font-size: 13px; }
+.timer { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--action); background: var(--action-soft); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+.player-head label { margin-left: auto; color: var(--subtle); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
 .player-head select {
-  margin-left: 6px; padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 6px;
+  margin-left: 2px; height: 34px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 8px;
+  color: var(--text); background: var(--surface); font: inherit; font-size: 13px;
 }
 .player-layout { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 16px; align-items: start; }
 .questions { display: grid; gap: 12px; min-width: 0; }
 .question {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px;
-  display: grid; gap: 8px; min-width: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px;
+  display: grid; gap: 9px; min-width: 0; box-shadow: 0 1px 2px var(--shadow);
 }
 .question h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .hint { margin: 0; color: var(--subtle); font-size: 13px; }
 .choices { display: grid; gap: 6px; }
-.choices label { display: flex; gap: 6px; align-items: center; font-size: 14px; overflow-wrap: anywhere; }
+.choices label {
+  display: flex; gap: 8px; align-items: flex-start; font-size: 14px; overflow-wrap: anywhere;
+  border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; background: var(--surface-muted);
+  line-height: 1.6; cursor: pointer;
+}
+.choices label:hover { border-color: var(--line-strong); background: var(--surface); }
+.choices input { margin-top: 3px; accent-color: var(--action); }
 .text-answer { display: grid; gap: 6px; font-size: 13px; color: var(--subtle); }
 .text-answer input, .text-answer textarea {
   width: 100%; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px;
@@ -240,20 +248,22 @@ function confirmSubmit() {
 .text-answer textarea { resize: vertical; }
 .nav { display: flex; gap: 8px; }
 .answer-card {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
-  display: grid; gap: 10px; align-content: start; min-width: 0; position: sticky; top: 12px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+  display: grid; gap: 10px; align-content: start; min-width: 0; position: sticky;
+  top: calc(var(--bar, 64px) + 16px); box-shadow: 0 1px 2px var(--shadow);
 }
 .answer-card h2 { margin: 0; font-size: 15px; }
 .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .grid button {
-  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 5px 0; cursor: pointer;
-  color: inherit;
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 8px; padding: 6px 0; cursor: pointer;
+  color: var(--text); justify-content: center; font-size: 13px;
 }
 .grid button.answered { background: var(--success-bg); border-color: var(--success); }
 .grid button.unanswered { border-color: var(--danger-line); color: var(--danger); }
 .grid button.current { outline: 2px solid var(--action); }
 .warn { margin: 0; color: var(--danger); font-size: 13px; }
-.submit { background: var(--action, var(--focus)); color: var(--on-action); border: none; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.submit { background: var(--action, var(--focus)); color: var(--on-action); border: none; border-radius: 9px; padding: 9px 12px; cursor: pointer; font-weight: 600; }
+.submit:not(:disabled):hover { background: var(--action-hover); color: var(--on-action); }
 .submit:disabled { opacity: .6; cursor: default; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .row button:not(.submit) { border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 7px 10px; cursor: pointer; }

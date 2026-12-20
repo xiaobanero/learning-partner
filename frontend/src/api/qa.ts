@@ -165,6 +165,15 @@ export interface QaCalibrationResult {
 
 export type QaCalibration = Partial<Record<'vector' | 'rerank', QaCalibrationResult>>
 
+export async function runCalibration(kind: keyof QaCalibration, semantics: 'probability' | 'logits') {
+  const response = await fetch('/api/v1/qa/calibration', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+    body: JSON.stringify({ kind, semantics, use_builtin: true }),
+  })
+  return ok<QaCalibrationResult>(response)
+}
+
 export async function readCalibration() {
   const response = await fetch('/api/v1/qa/calibration', { cache: 'no-store' })
   return ok<QaCalibration>(response)

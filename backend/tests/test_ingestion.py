@@ -91,7 +91,7 @@ def client(app):
         }).is_success
         assert client.put("/api/v1/settings", json={"embedding": {
             "base_url": "https://local.test/v1", "model": "alpha", "api_key": "sk-private"
-        }}).is_success
+        }, "llm": {"base_url": "https://chat.test/v1", "model": "chat", "api_key": "mock-chat-key"}}).is_success
         yield client
 
 
@@ -416,6 +416,35 @@ def test_embedding_batches_retries_and_dimension(client, app):
             "SELECT COUNT(*) FROM index_generation WHERE kb_id=? AND active=1", (other["id"],)
         ).fetchone()[0]
     assert active == 0
+
+
+def test_graph_uses_separate_chat_provider_and_degrades_without_it(client, app):
+    requests = []
+    transport, state = model_transport()
+
+    def capture(request):
+        requests.append(request)
+        return transport.handle_request(request)
+
+    app.state.settings.transport = httpx.MockTransport(capture)
+    kb = library(client)
+    upload(client, kb["id"], [("a.txt", b"alpha graph example", "text/plain")])
+    settle(client, app)
+    assert listed(client, kb["id"])[0]["status"] == "indexed"
+    chat = next(r for r in requests if r.url.path.endswith("/chat/completions"))
+    assert chat.url.host == "chat.test" and chat.headers["authorization"] == "Bearer mock-chat-key"
+    body = json.loads(chat.content)
+    assert body["model"] == "chat" and "entities" in body["messages"][0]["content"]
+    assert "alpha graph example" in body["messages"][-1]["content"]
+    assert all(r.url.host == "local.test" for r in requests if r.url.path.endswith("/embeddings"))
+    assert client.put("/api/v1/settings", json={"llm": {"api_key": None}}).is_success
+    other = library(client, "未配置对话模型")
+    before = state["chat"]
+    upload(client, other["id"], [("b.txt", b"vector only sample", "text/plain")])
+    settle(client, app)
+    row = listed(client, other["id"])[0]
+    assert row["status"] == "indexed_partial" and "未配置对话模型" in row["warning"]
+    assert state["chat"] == before
 
 
 def test_graph_failure_keeps_vectors_and_vector_only_switch(client, app, local_data):

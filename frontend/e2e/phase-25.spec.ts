@@ -8,9 +8,9 @@ const libraries = [
 ]
 
 const members = [
-  { id: 'u1', username: 'admin', enabled: true, libraries: [] },
-  { id: 'u2', username: '成员甲', enabled: true, libraries: [] },
-  { id: 'u3', username: '成员乙', enabled: true, libraries: [] },
+  { id: 'u1', username: 'admin', role: 'admin', enabled: true, libraries: [] },
+  { id: 'u2', username: '成员甲', role: 'member', enabled: true, libraries: [] },
+  { id: 'u3', username: '成员乙', role: 'member', enabled: true, libraries: [] },
 ]
 
 function authStatus(role: 'admin' | 'member' = 'admin') {
@@ -143,6 +143,13 @@ async function installMocks(page: Page, options: Options = {}) {
         body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#000"/></svg>',
       })
     }
+    if (method === 'GET' && path === '/api/v1/wechat/accounts') {
+      return route.fulfill({
+        json: ok(members.filter(item => item.enabled !== false).map(item => ({
+          id: item.id, username: item.username, role: item.role,
+        }))),
+      })
+    }
     if (method === 'GET' && path === '/api/v1/wechat/allow') {
       return route.fulfill({ json: ok(control.allow) })
     }
@@ -265,6 +272,8 @@ test('admin manages QR connection, whitelist bindings, quick settings, logs and 
   await expect(row).toBeVisible()
   await expect(row.getByLabel('别名 wx_a')).toHaveValue('甲微信')
   await allowPanel.getByLabel('微信用户 ID').fill('wx_new')
+  await expect(allowPanel.getByLabel('绑定应用账号').locator('option[value="u1"]'))
+    .toContainText('admin（管理员）')
   await allowPanel.getByLabel('绑定应用账号').selectOption('u3')
   await allowPanel.getByLabel('备注').fill('乙微信')
   await allowPanel.getByRole('button', { name: '添加绑定' }).click()

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { BookOpen, FileUp, GitFork, RefreshCw, Save, Sparkles, Network, Trash2, Pencil } from 'lucide-vue-next'
 import { useLibraries } from '../stores/libraries'
-import { listDocuments } from '../api/documents'
+import { listDocuments, STATUS_LABEL } from '../api/documents'
 import { listFolders } from '../api/organization'
 import {
   deleteMindmap, downloadMindmapExport, generateMindmap, importMindmap, listMindmaps,
@@ -49,6 +50,7 @@ const maps = ref<MindmapSummary[]>([])
 const current = ref<MindmapData>()
 const selectedId = ref('')
 const error = ref('')
+const docError = ref('')
 const notice = ref('')
 const writebackStatus = ref('')
 const busy = ref(false)
@@ -68,6 +70,21 @@ const renameForm = ref<RenameForm>({
 const selectedNode = computed(() => current.value ? findNode(current.value.tree, selectedId.value) : null)
 const selectedState = computed(() => selectedNode.value ? writebackState(selectedNode.value) : null)
 const sourceHref = computed(() => nodeSourceHref(selectedNode.value?.ref))
+const readyDocuments = computed(() => documents.value.filter(doc => readyDocument(doc)))
+
+function readyDocument(doc: DocumentOption) {
+  return !doc.status || ['indexed', 'indexed_partial', 'stale'].includes(doc.status)
+}
+
+function documentLabel(doc: DocumentOption) {
+  if (readyDocument(doc)) return doc.title
+  return `${doc.title}（${STATUS_LABEL[doc.status || ''] || doc.status}）`
+}
+
+async function refreshSources() {
+  docError.value = ''
+  await Promise.all([loadDocuments(), loadMaps()])
+}
 
 function flattenFolders(nodes: { id: string; name: string; children?: unknown[] }[], out: FolderOption[] = []) {
   for (const node of nodes) {
@@ -89,9 +106,12 @@ async function loadDocuments() {
     documents.value = rows.map(row => ({
       id: row.id, title: row.title, doc_type: row.doc_type, status: row.status,
     }))
-    if (documentId.value && !documents.value.some(doc => doc.id === documentId.value)) documentId.value = ''
-  } catch {
+    if (documentId.value && !readyDocuments.value.some(doc => doc.id === documentId.value)) documentId.value = ''
+    multiIds.value = multiIds.value.filter(id => readyDocuments.value.some(doc => doc.id === id))
+    docError.value = ''
+  } catch (failure) {
     documents.value = []
+    docError.value = (failure as Error).message || '资料列表读取失败'
   }
   try {
     const payload = await listFolders(kbId.value)
@@ -316,7 +336,7 @@ async function exportPng() {
     const url = await treeRef.value?.exportPng()
     if (!url) throw new Error('导图尚未渲染')
     downloadBlob(dataUrlToBlob(url), safeFilename() + '.png')
-    notice.value = '已导出 PNG（2x）'
+    notice.value = '已导出完整导图 PNG'
   } catch (failure) {
     error.value = (failure as Error).message
   } finally {
@@ -418,11 +438,17 @@ watch(kbId, () => {
 </script>
 
 <template>
-  <main class="mindmap-page">
-    <header class="page-heading">
-      <h1>思维导图</h1>
-      <p>把文档和笔记整理为左右树状导图，查看来源、改名并导出。</p>
-    </header>
+  <div class="mindmap-page">
+    <div class="page-heading">
+      <div>
+        <h1>思维导图</h1>
+        <p class="page-lead">把单份资料整理为标题层级导图，或按主题汇总整个知识库，并保留原文来源。</p>
+      </div>
+      <div class="heading-actions">
+        <button type="button" @click="refreshSources"><RefreshCw :size="15" />刷新资料</button>
+        <button type="button" @click="pickImport"><FileUp :size="16" />导入 JSON</button>
+      </div>
+    </div>
     <div class="mindmap-tools" role="search">
       <label>知识库
         <select v-model="kbId" aria-label="知识库">
@@ -440,7 +466,9 @@ watch(kbId, () => {
         <label>选择文档
           <select v-model="documentId" aria-label="选择文档">
             <option value="">请选择</option>
-            <option v-for="doc in documents" :key="doc.id" :value="doc.id">{{ doc.title }}</option>
+            <option v-for="doc in documents" :key="doc.id" :value="doc.id" :disabled="!readyDocument(doc)">
+              {{ documentLabel(doc) }}
+            </option>
           </select>
         </label>
       </template>
@@ -462,18 +490,22 @@ watch(kbId, () => {
         </template>
         <fieldset v-else class="doc-picker" aria-label="选择多份文档">
           <legend>选择多份文档</legend>
-          <label v-for="doc in documents" :key="doc.id">
+          <label v-for="doc in readyDocuments" :key="doc.id">
             <input v-model="multiIds" type="checkbox" :value="doc.id" /> {{ doc.title }}
           </label>
+          <p v-if="!readyDocuments.length" class="hint">资料入库完成后才能生成导图。</p>
         </fieldset>
       </template>
-      <button type="button" :disabled="busy" @click="generate">生成</button>
-      <button type="button" :disabled="!current || busy" @click="saveCurrent">保存</button>
+      <button type="button" class="generate" :disabled="busy" @click="generate"><Sparkles :size="16" />生成</button>
+    </div>
+    <div v-if="current" class="map-meta">
+      <h2><Network :size="18" />{{ current.title }}</h2>
+      <button type="button" :disabled="busy" @click="saveCurrent"><Save :size="15" />保存</button>
       <button type="button" :disabled="!current || busy" @click="exportPng">导出 PNG</button>
       <button type="button" :disabled="!current || busy" @click="exportSvg">导出 SVG</button>
       <button type="button" :disabled="!current || busy" @click="exportJson">导出 JSON</button>
       <button type="button" :disabled="!current || busy" @click="exportMarkdown">导出 Markdown</button>
-      <button type="button" @click="pickImport">导入 JSON</button>
+    </div>
       <input
         ref="importInput"
         class="file-input"
@@ -482,29 +514,17 @@ watch(kbId, () => {
         aria-label="导入导图 JSON"
         @change="onImportFile"
       />
-    </div>
+    <p v-if="docError" role="alert">资料列表读取失败：{{ docError }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="writebackStatus" role="status">
       资料状态：{{ writebackStatus }}，请在资料列表重新入库
     </p>
     <p v-if="busy">正在处理…</p>
-    <p v-if="current" class="map-meta">
-      当前导图：{{ current.title }} · {{ current.mode === 'single' ? '单文件' : '多文件' }}
-      <template v-if="current.skill_id"> · {{ current.skill_id }} {{ current.skill_version }}</template>
-    </p>
-    <div v-if="current" class="mindmap-layout">
-      <div class="mindmap-main">
-        <MindmapTree
-          ref="treeRef"
-          :tree="current.tree"
-          :selected="selectedId"
-          @select="selectedId = $event"
-          @rename="openRename"
-        />
-      </div>
+    <MindmapTree v-if="current" :key="current.id" ref="treeRef"
+      :tree="current.tree" :selected="selectedId" @select="selectedId = $event" @rename="openRename">
       <div class="source-panel" role="complementary" aria-label="来源信息">
-        <h2>节点来源</h2>
+        <h2><BookOpen :size="17" />节点来源</h2>
         <template v-if="selectedNode">
           <h3>{{ selectedNode.name }}</h3>
           <template v-if="selectedNode.ref">
@@ -526,8 +546,23 @@ watch(kbId, () => {
         </template>
         <p v-else>点击节点查看来源</p>
       </div>
+    </MindmapTree>
+    <div v-else class="empty">
+      <svg width="236" height="124" viewBox="0 0 236 124" aria-hidden="true">
+        <g fill="none" stroke-width="2.4" stroke-linecap="round">
+          <path stroke="var(--action)" d="M73 62 C105 62 88 23 121 23 H159 M159 23 C180 23 168 10 188 10 H218 M159 23 C180 23 168 36 188 36 H204"/>
+          <path stroke="var(--teal)" d="M73 62 H209"/>
+          <path stroke="var(--purple)" d="M73 62 C105 62 88 101 121 101 H146 M146 101 C172 101 161 88 186 88 H219 M146 101 C172 101 161 114 186 114 H199"/>
+        </g>
+        <rect x="9" y="44" width="68" height="36" rx="10" fill="var(--text)"/>
+        <path stroke="var(--surface)" stroke-linecap="round" stroke-width="4" d="M24 58 H60 M24 67 H47"/>
+        <rect x="112" y="12" width="49" height="22" rx="7" fill="var(--action-soft)" stroke="var(--action)"/>
+        <rect x="112" y="51" width="62" height="22" rx="7" fill="var(--teal-bg)" stroke="var(--teal)"/>
+        <rect x="112" y="90" width="40" height="22" rx="7" fill="var(--purple-bg)" stroke="var(--purple)"/>
+      </svg>
+      <strong>{{ busy ? '正在整理知识点…' : '从资料生成思维导图' }}</strong>
+      <span>选择文档后点击「生成」，或打开下方已保存的导图。</span>
     </div>
-    <p v-else>请选择资料并生成导图</p>
     <section class="saved-maps" aria-label="已保存导图">
       <h2>已保存导图</h2>
       <p v-if="!maps.length">暂无保存的导图</p>
@@ -540,10 +575,10 @@ watch(kbId, () => {
           </template>
           <template v-else>
             <button type="button" :aria-pressed="current?.id === item.id" @click="openMap(item.id)">
-              {{ item.title }}
+              <GitFork :size="16" />{{ item.title }}<small>{{ item.node_count }} 个节点</small>
             </button>
-            <button type="button" @click="startMapRename(item)">重命名</button>
-            <button type="button" @click="removeMap(item)">删除</button>
+            <button type="button" @click="startMapRename(item)"><Pencil :size="14" />重命名</button>
+            <button type="button" @click="removeMap(item)"><Trash2 :size="14" />删除</button>
           </template>
         </li>
       </ul>
@@ -577,50 +612,66 @@ watch(kbId, () => {
         </footer>
       </form>
     </dialog>
-  </main>
+  </div>
 </template>
 
 <style scoped>
-.mindmap-page { max-width: 1500px; margin: auto; padding: 28px 24px; overflow-x: clip; }
-.page-heading p { margin-top: 8px; color: var(--subtle); }
-.mindmap-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 16px 0; }
-.mindmap-tools label { display: grid; gap: 4px; font-size: 13px; color: var(--subtle); min-width: 120px; }
-.mindmap-tools input, .mindmap-tools select, .kb-dialog input {
-  padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 6px; font: inherit; color: inherit;
-  background: var(--surface); max-width: 100%;
-}
-.mindmap-tools button, .saved-maps button, .source-panel button {
-  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 8px 12px; cursor: pointer;
-  color: inherit;
-}
-.mindmap-tools button:disabled { opacity: .55; cursor: default; }
-.file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); opacity: 0; }
-.doc-picker { display: flex; flex-wrap: wrap; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
-.doc-picker label { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.map-meta { color: var(--subtle); font-size: 13px; margin: 8px 0; }
-.mindmap-layout { display: flex; gap: 16px; align-items: flex-start; min-width: 0; }
-.mindmap-main { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
-.source-panel {
-  width: 320px; flex: 0 0 320px; background: var(--surface); border: 1px solid var(--line);
-  border-radius: 10px; padding: 14px; display: grid; gap: 8px; min-width: 0; overflow-wrap: anywhere;
-}
-.source-panel h2, .saved-maps h2 { font-size: 16px; margin: 0; }
-.source-panel h3 { font-size: 15px; margin: 0; }
-.source-panel p { margin: 0; font-size: 13px; }
-.hint { color: var(--subtle); font-size: 13px; }
-.saved-maps { margin-top: 20px; }
-.saved-maps ul { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
-.saved-maps li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.kb-dialog { border: 1px solid var(--line); border-radius: 10px; padding: 18px; max-width: min(440px, 92vw); }
-.kb-dialog label { display: grid; gap: 6px; margin: 12px 0; font-size: 14px; }
-.kb-dialog label.check { display: flex; align-items: center; gap: 6px; }
-.kb-dialog footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
-.kb-dialog button { border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 8px 12px; cursor: pointer; }
+.mindmap-page { max-width: 1620px; margin: 0 auto; padding: 0; min-width: 0; }
+.page-heading, .map-meta, .mindmap-tools, .saved-maps li, footer { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.page-heading { justify-content: space-between; align-items: flex-start; margin-bottom: 18px; gap: 14px; }
+.heading-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+h1 { font-size: 26px; margin: 0; }
+.page-lead { margin: 6px 0 0; color: var(--subtle); font-size: 14px; line-height: 1.7; }
+h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 16px; overflow-wrap: anywhere; }
+svg { flex: none; }
+h2 svg, .saved-maps svg { color: var(--action); }
+button, .source-panel a { color: inherit; background: var(--surface); font: inherit; font-size: 13px; padding: 8px 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+button:hover, button[aria-pressed=true] { background: var(--action-soft); color: var(--action); }
+button:disabled { opacity: .6; cursor: wait; }
+.mindmap-tools { align-items: end; gap: 12px; background: var(--surface); border: 1px solid var(--line); padding: 14px 16px; border-radius: 14px; margin-bottom: 16px; }
+label { display: grid; gap: 6px; color: var(--subtle); font-size: 13px; min-width: 0; }
+.mindmap-tools > label { flex: 1 1 130px; }
+.mindmap-tools > label:nth-child(3) { flex-grow: 2; }
+input:not([type=checkbox]), select { background: var(--surface-muted); border: 1px solid var(--line); border-radius: 7px; color: var(--text); padding: 8px; font: inherit; font-size: 14px; min-width: 0; width: 100%; height: 38px; }
+button.generate, .kb-primary { height: 38px; padding-inline: 22px; color: var(--on-action); background: var(--action); border: none; font-weight: 600; font-size: 14px; }
+button.generate:not(:disabled):hover, button.kb-primary:hover { background: var(--action-hover); color: var(--on-action); }
+.file-input { display: none; }
+.doc-picker { display: flex; flex-wrap: wrap; flex: 2 1 330px; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; max-height: 170px; overflow: auto; }
+.doc-picker label, label.check { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.map-meta { margin: 18px 0 12px; gap: 6px; }
+.map-meta h2 { margin-right: auto; max-width: 100%; }
+.map-meta button { padding: 7px 10px; }
+.source-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 9px; font-size: 13px; min-width: 0; overflow-wrap: anywhere; overflow-y: auto; max-height: 55%; scrollbar-width: thin; }
+.source-panel h2 { font-size: 14px; }
+.source-panel h3 { font-size: 15px; line-height: 1.6; margin: 0; }
+.source-panel p, .hint, small, .empty span, .saved-maps p { margin: 0; font-size: 13px; color: var(--subtle); }
+.source-panel a { background: var(--action-soft); border: 0; text-decoration: none; color: var(--action); }
+.empty { background: radial-gradient(var(--line) .9px, transparent 1px) 0 0/20px 20px, var(--surface); padding: 44px 20px; display: grid; gap: 10px; justify-items: center; text-align: center; border: 1px solid var(--line); border-radius: 14px; }
+.empty svg { margin-bottom: 10px; max-width: 100%; }
+.empty strong { font-size: 18px; }
+.saved-maps { margin-top: 24px; }
+.saved-maps h2 { margin-bottom: 12px; }
+.saved-maps ul { list-style: none; padding: 0; display: grid; gap: 7px; }
+.saved-maps li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px; }
+.saved-maps button { border: 0; }
+.saved-maps button:first-child { flex: 1; text-align: left; justify-content: flex-start; font-weight: 600; overflow-wrap: anywhere; min-width: 0; gap: 10px; }
+.saved-maps small { font-weight: 400; white-space: nowrap; }
+.saved-maps button:not(:first-child) svg { color: var(--subtle); }
+.kb-dialog { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 20px; width: min(440px, 92vw); }
+.kb-dialog::backdrop { background: var(--overlay); }
+.kb-dialog label { margin: 14px 0; }
+footer { justify-content: flex-end; margin-top: 16px; }
 .confirm-text { background: var(--warning-bg); border: 1px solid var(--warning-line); border-radius: 8px; padding: 10px; }
-@media (max-width: 900px) {
-  .mindmap-page { padding: 16px; }
-  .mindmap-layout { display: block; }
-  .source-panel { width: 100%; flex: none; margin-top: 14px; }
-  .mindmap-tools label { min-width: 0; flex: 1 1 140px; }
+[role=status] { font-size: 13px; color: var(--success); }
+@media (max-width: 1100px) {
+  .source-panel { max-height: 100%; }
+}
+@media (max-width: 660px) {
+  .mindmap-tools { padding: 12px; gap: 8px; }
+  .mindmap-tools > label { flex-basis: 40%; }
+  .source-panel { max-height: 300px; }
+  .map-meta h2 { width: 100%; }
+  .map-meta button { padding: 6px 8px; flex: 1 1 auto; }
+  .saved-maps button:first-child { flex-basis: 100%; }
 }
 </style>

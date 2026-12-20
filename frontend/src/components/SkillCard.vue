@@ -40,8 +40,8 @@ const emit = defineEmits<{
 
 <style scoped>
 .skill-card {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
-  display: grid; gap: 8px; min-width: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px;
+  display: grid; gap: 8px; min-width: 0; box-shadow: 0 1px 2px var(--shadow);
 }
 .skill-card header, .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .skill-card h2 { font-size: 16px; margin-right: auto; }
@@ -49,8 +49,14 @@ const emit = defineEmits<{
   border: 1px solid var(--chip-line); background: var(--action-soft); color: var(--chip-text);
   border-radius: 999px; padding: 2px 8px; font-size: 12px;
 }
-.skill-card p { margin: 0; color: var(--subtle); line-height: 1.6; overflow-wrap: anywhere; }
-.meta { color: var(--text); font-weight: 600; }
-button[role="switch"] { border: 1px solid var(--line); min-width: 42px; justify-content: center; }
+.skill-card p { margin: 0; color: var(--subtle); line-height: 1.65; overflow-wrap: anywhere; font-size: 13px; }
+.meta { color: var(--text) !important; font-weight: 600; }
+button[role="switch"] { border: 1px solid var(--line); min-width: 42px; justify-content: center; padding: 4px 8px; font-size: 12px; }
 button[role="switch"][aria-checked="true"] { background: var(--success-bg); color: var(--success); }
+.actions { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.actions button {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 8px;
+  padding: 5px 10px; font-size: 12.5px; color: var(--text-muted);
+}
+.actions button:not(:disabled):hover { background: var(--action-soft); border-color: var(--chip-line); color: var(--action); }
 </style>

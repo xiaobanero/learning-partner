@@ -7,7 +7,7 @@ import ThemeSwitcher from '../components/ThemeSwitcher.vue'
 import { requestSettings, type Settings } from '../api/settings'
 import { requestLibraries, type Library } from '../api/libraries'
 import { deleteSample, onboardingStatus } from '../api/onboarding'
-import { readCalibration, type QaCalibration } from '../api/qa'
+import { readCalibration, runCalibration, type QaCalibration } from '../api/qa'
 import { reindexLibrary } from '../api/documents'
 import { useAuth } from '../stores/auth'
 
@@ -25,6 +25,35 @@ const saving = ref(false)
 const rebuilding = ref(false)
 const sampleReady = ref(false)
 const calibration = ref<QaCalibration>()
+const calibrating = ref<keyof QaCalibration>()
+const semantics = ref<'probability' | 'logits'>('probability')
+const thresholdChanged = computed(() => saved.value?.retrieval.threshold !== retrieval.value?.threshold)
+
+async function refreshCalibration() {
+  try {
+    calibration.value = await readCalibration()
+    if (calibration.value.rerank?.semantics === 'logits') semantics.value = 'logits'
+  } catch { calibration.value = undefined }
+}
+
+async function modelSaved(settings: Settings) {
+  saved.value = settings
+  await refreshCalibration()
+}
+
+async function calibrate(kind: keyof QaCalibration) {
+  if (calibrating.value || saving.value || thresholdChanged.value) return
+  calibrating.value = kind
+  error.value = message.value = ''
+  try {
+    const result = await runCalibration(kind, kind === 'vector' ? 'probability' : semantics.value)
+    await refreshCalibration()
+    if (result.validated) message.value = '已通过 ' + result.sample_count + ' 个样本的校准'
+    else error.value = '验证集未通过，当前评分不可用。请检查模型、评分格式与阈值。'
+  } catch (failure) {
+    error.value = (failure as Error).message
+  } finally { calibrating.value = undefined }
+}
 const sampleNote = ref('')
 const zones = ['Asia/Shanghai','UTC','Asia/Tokyo','Asia/Hong_Kong','Europe/London','America/New_York']
 const advanced = computed(() => tab.value==='检索')
@@ -52,7 +81,7 @@ async function load() {
     retrieval.value = {...data.retrieval}
     system.value = {...data.system}
     sampleReady.value = Boolean((await onboardingStatus()).sample)
-    try { calibration.value = await readCalibration() } catch { calibration.value = undefined }
+    await refreshCalibration()
   } catch (failure) { error.value = (failure as Error).message }
 }
 
@@ -109,7 +138,7 @@ async function saveOptions() {
     const patch = advanced.value ? { retrieval: retrieval.value } : { system: system.value }
     saved.value = await requestSettings('', 'PUT', patch)
     if (advanced.value) {
-      try { calibration.value = await readCalibration() } catch { calibration.value = undefined }
+      await refreshCalibration()
     }
     message.value = '已保存'
   } catch (failure) { error.value = (failure as Error).message }
@@ -157,7 +186,7 @@ onMounted(async () => {
       <div class="setting-tabs">
         <template v-for="name in tabs" :key="name">
           <RouterLink v-if="links[name]" :to="links[name]">{{ name }}</RouterLink>
-          <button v-else :disabled="saving" :aria-pressed="tab === name" @click="tab=name">{{ name }}</button>
+          <button v-else :disabled="saving || !!calibrating" :aria-pressed="tab === name" @click="tab=name">{{ name }}</button>
         </template>
       </div>
       <p v-if="saved.rebuild_required.length" class="warning">
@@ -166,9 +195,9 @@ onMounted(async () => {
       </p>
       <ModelSettingsForm v-for="service in services" :key="service"
         v-show="tab === (service === 'tavily' ? '联网' : '模型')"
-        :service="service" :saved="saved[service]" @saved="saved=$event" />
+        :service="service" :saved="saved[service]" @saved="modelSaved" />
       <form v-if="advanced || tab==='系统'" class="settings-card" novalidate @submit.prevent="saveOptions">
-        <fieldset :disabled="saving">
+        <fieldset :disabled="saving || !!calibrating">
           <template v-if="advanced">
             <div class="group-title">
               <span class="service-icon"><SlidersHorizontal /></span>
@@ -183,6 +212,22 @@ onMounted(async () => {
               <label class="check"><input type="checkbox" v-model="retrieval.vector_only" />仅向量模式</label>
             </div>
             <p class="hint" role="status">当前阈值 {{ saved.retrieval.threshold.toFixed(2) }} · 评分验证：{{ calibrationText(calibration) }}</p>
+            <p class="hint">校准会将 6 组内置示例发送至已保存的模型，可能产生调用费用。优先使用已验证的重排评分，未配置重排时请校准向量。</p>
+            <p v-if="thresholdChanged" class="warning">请先保存新阈值，再重新校准。</p>
+            <div class="calibration-actions">
+              <button type="button" :disabled="thresholdChanged" @click="calibrate('vector')">
+                {{ calibrating === 'vector' ? '正在校准向量…' : '校准向量评分' }}
+              </button>
+              <label>重排返回格式
+                <select v-model="semantics">
+                  <option value="probability">概率（0–1）</option>
+                  <option value="logits">原始分数（logits）</option>
+                </select>
+              </label>
+              <button type="button" :disabled="thresholdChanged" @click="calibrate('rerank')">
+                {{ calibrating === 'rerank' ? '正在校准重排…' : '校准重排评分' }}
+              </button>
+            </div>
           </template>
           <template v-else>
             <div class="group-title">
@@ -209,7 +254,7 @@ onMounted(async () => {
           <div class="feedback" aria-live="polite">
             <p v-if="error" role="alert">{{ error }}</p><span v-else class="ok">{{ message }}</span>
           </div>
-          <button class="primary" :disabled="saving">{{ saving ? '保存中…' : '保存' }}</button>
+          <button class="primary" :disabled="saving || !!calibrating">{{ saving ? '保存中…' : '保存' }}</button>
         </div>
       </form>
       <PasswordForm v-if="auth.mode === 'public' && auth.user" />
@@ -220,6 +265,7 @@ onMounted(async () => {
 
 <style>
 .settings { max-width: 1040px; }
+.settings .calibration-actions { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
 .settings .page-heading, .settings .page-actions, .settings .group-title, .settings .actions, .settings .key-label,
 .settings .feedback, .settings .ok, .settings .check, .setting-tabs {
   display: flex; align-items: center;

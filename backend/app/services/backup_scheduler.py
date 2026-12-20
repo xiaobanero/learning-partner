@@ -261,6 +261,10 @@ class BackupScheduler:
         if job is None:
             return None
         view = dict(job)
+        # A verified copy must be durable before rotation. Keep polling until the
+        # rotation, temporary files and lifecycle lock have all been settled.
+        if self._active == view.get("id") and self._active and view.get("status") in {"done", "failed"}:
+            view.update(status="running", stage="finalizing", progress=99)
         manifest = view.get("manifest")
         meta = manifest.get("backup") if isinstance(manifest, dict) else None
         if not isinstance(meta, dict):
@@ -633,6 +637,10 @@ class BackupScheduler:
             )
             try:
                 await self.sweep_retention()
+            except asyncio.CancelledError:
+                # Shutdown during retention must not discard a verified backup.
+                # The next startup will resume retention.
+                return
             except Exception:
                 self.settings.logger.exception("备份留存巡检失败")
         except asyncio.CancelledError:

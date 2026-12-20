@@ -9,8 +9,11 @@ from contextlib import closing
 from pathlib import Path
 
 import httpx
+import pytest
 
+from app.agents.quiz import QuizError, normalize_question
 from app.db.connection import Database, prepare
+from app.services.grading import grade_objective
 
 spec = importlib.util.spec_from_file_location("search_helpers", Path(__file__).with_name("test_search.py"))
 h = importlib.util.module_from_spec(spec)
@@ -291,7 +294,7 @@ def test_schema_fourteen_migrates_to_quiz_without_recreating_question(local_data
             await database.close()
 
     version, rows, tables, columns = asyncio.run(migrated())
-    assert version == 19
+    assert version == 20
     assert rows == [("q-old", "旧题", "A", None)]
     assert {"exam", "exam_source", "exam_question", "attempt", "attempt_answer", "wrong_book"} <= tables
     assert {"kb_ids", "wrong_count", "consecutive_correct", "status", "last_wrong_at"} <= columns
@@ -330,6 +333,7 @@ def test_generation_rejects_bad_counts_difficulty_and_inaccessible_library(clien
 
 
 def test_generation_requires_model_when_no_existing_questions(client):
+    assert client.put("/api/v1/settings", json={"llm": {"api_key": None}}).is_success
     kb = create_library(client)
     upload_many(client, kb["id"], paragraphs=12)
     response = client.post(BASE, json={"kb_id": kb["id"], "counts": {"single": 2}, "difficulty": 2})
@@ -431,6 +435,51 @@ def test_generation_produces_five_types_with_chunk_groups_sources_and_snapshot(c
     assert exam_rows == [(kb["id"], "builtin.quiz", "1.0.0", "builtin")]
     assert sources == [(kb["id"],)]
     assert all("answer" in json.loads(row[0]) for row in snapshots)
+
+
+@pytest.mark.parametrize(("kind", "answer", "expected", "selection"), [
+    ("single", "先取回相关片段", "B", "B"),
+    ("single", ["ｂ"], "B", "B"),
+    ("multiple", "AC", "A,C", "C,A"),
+    ("multiple", "Ａ、Ｃ", "A,C", "A,C"),
+    ("multiple", ["取回相关片段", "依据片段组织回答"], "A,C", "A,C"),
+    ("judge", True, "正确", "A"),
+    ("judge", "B", "错误", "B"),
+])
+def test_generated_answer_variants_are_gradable(kind, answer, expected, selection):
+    raw = question_for(kind, answer=answer)
+    if kind == "judge":
+        raw.pop("options")
+        raw["explanation"] = expected + "。依据原文。"
+    if kind == "multiple":
+        raw["explanation"] = "正确答案是AC。原文给出了这两个步骤。"
+    normalized = normalize_question(raw, kind, [{"document_id": "doc", "kb_id": "kb"}], True)
+    assert normalized["answer"] == expected
+    assert grade_objective(normalized, selection)["is_correct"]
+
+
+def test_choice_text_match_is_exact_and_rejects_conflicts():
+    sources = [{"document_id": "doc", "kb_id": "kb"}]
+    raw = question_for("single", options=["5名", "9名", "20名", "25名"],
+                       answer="20名", explanation="共有5组，每组4人，因此总数为20名。")
+    assert normalize_question(raw, "single", sources, True)["answer"] == "C"
+    for invalid in ("20", "Z", ["C", "D"], "B. 20名"):
+        with pytest.raises(QuizError):
+            normalize_question({**raw, "answer": invalid}, "single", sources, True)
+    with pytest.raises(QuizError, match="解析"):
+        normalize_question({**raw, "explanation": "正确答案是D。"}, "single", sources, True)
+
+
+def test_retry_feedback_and_invalid_multiple_answer(client):
+    kb = create_library(client)
+    upload_many(client, kb["id"], paragraphs=16)
+    calls = configure(client, question_for("multiple", answer="取回相关片段"))
+    result = client.post(BASE, json={"kb_id": kb["id"], "counts": {"multiple": 1}, "difficulty": 2})
+    assert result.status_code == 422
+    assert "多选" in result.json()["message"] and "至少需要两个" in result.json()["message"]
+    assert len(calls) == 2 and "上次未通过校验" in calls[1]["messages"][0]["content"]
+    assert "上次未通过校验" not in calls[0]["messages"][0]["content"]
+    assert not stored_questions(client)
 
 
 def test_generation_retries_once_on_invalid_output_and_reports_reason(client):

@@ -25,8 +25,11 @@ async function openImport(page: Page) {
   }
 }
 
-test('fresh home opens onboarding and existing routes stay available', async ({ page }) => {
+test('fresh home opens the dashboard and only starts onboarding on request', async ({ page }) => {
   await page.goto('/')
+  await expect(page.getByRole('heading', {level: 1})).toHaveText('工作台')
+  await expect(page.locator('main input[type=password]')).toHaveCount(0)
+  await page.getByRole('button', { name: '首启向导' }).click()
   await expect(page).toHaveURL(/\/onboarding$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('首启向导')
   for (const path of keptRoutes) {
@@ -68,6 +71,10 @@ test('wizard shows errors, creates one library, and skip can be reopened', async
   await page.getByRole('button', { name: '创建知识库' }).click()
   await expect(page.getByText('已创建我的资料')).toBeVisible()
   await page.reload()
+  await expect(llm).toContainText('使用已保存的密钥')
+  await expect(embedding).toContainText('使用已保存的密钥')
+  await expect(page.locator('main input[type=password]')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '下一步' })).toBeEnabled()
   const listed = await (await page.request.get('/api/v1/kb')).json()
   expect(listed.data.filter((item: { name: string }) => item.name === '我的资料')).toHaveLength(1)
   await openImport(page)

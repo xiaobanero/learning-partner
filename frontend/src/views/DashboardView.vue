@@ -139,7 +139,10 @@ watch(
         <h1>工作台</h1>
         <p v-if="data" class="scope">{{ scopeLabel }} · {{ data.today }}</p>
       </div>
-      <RouterLink class="head-link" to="/paths">查看学习路径</RouterLink>
+      <div class="actions">
+        <RouterLink class="head-link" to="/paths">查看学习路径</RouterLink>
+        <button v-if="auth.isAdmin" type="button" class="primary" @click="$router.push('/onboarding')">首启向导</button>
+      </div>
     </header>
 
     <p v-if="loading && !data" role="status" class="hint">正在加载工作台…</p>
@@ -336,12 +339,19 @@ watch(
 </template>
 
 <style scoped>
-.dashboard-page { max-width: 1440px; margin: auto; padding: 24px; display: grid; gap: 16px; min-width: 0; }
+.dashboard-page { max-width: 1440px; margin: 0 auto; padding: 0; display: grid; gap: 16px; min-width: 0; }
 .dash-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .dash-head h1 { font-size: 26px; margin: 0; }
 .scope { margin: 6px 0 0; color: var(--text-muted); font-size: 14px; }
 .head-link, .panel a, .state-panel a { color: var(--action); text-decoration: none; font-size: 14px; }
-.head-link:hover, .panel a:hover, .state-panel a:hover { text-decoration: underline; }
+.head-link {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 9px; padding: 8px 13px;
+  font-size: 13px; font-weight: 500;
+}
+.head-link:hover { background: var(--action-soft); border-color: var(--chip-line); text-decoration: none; }
+.panel a:hover, .state-panel a:hover { text-decoration: underline; }
+.dash-head .primary { border-radius: 9px; padding: 8px 15px; font-size: 13px; }
+.primary:not(:disabled):hover { background: var(--action-hover) !important; color: var(--on-action) !important; }
 .hint { color: var(--text-muted); font-size: 14px; margin: 0; }
 .banner, .block-error {
   background: var(--danger-bg); border: 1px solid var(--danger-line); color: var(--danger);
@@ -353,32 +363,37 @@ watch(
   padding: 10px 12px; margin: 0; font-size: 14px;
 }
 button {
-  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px;
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 8px;
   padding: 6px 12px; color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
 }
+button:not(:disabled):not(.primary):hover { background: var(--action-soft); border-color: var(--chip-line); color: var(--action); }
 button:disabled { opacity: .5; cursor: default; }
 .primary { background: var(--action) !important; border-color: var(--action) !important; color: var(--on-action) !important; }
 .primary-link {
   background: var(--action); border: 1px solid var(--action); color: var(--on-action) !important;
-  border-radius: 8px; padding: 8px 14px; font-weight: 600; text-decoration: none !important;
+  border-radius: 9px; padding: 8px 14px; font-weight: 600; text-decoration: none !important;
 }
+.primary-link:hover { background: var(--action-hover); }
 .state-panel, .panel {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px;
+  min-width: 0; box-shadow: 0 1px 2px var(--shadow);
 }
 .state-panel { display: grid; gap: 10px; }
 .state-panel h2 { margin: 0; font-size: 19px; }
 .state-panel p { margin: 0; color: var(--text-muted); font-size: 14px; }
 .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .empty-guide { border-color: var(--warning-line); background: var(--warning-bg); }
-.dash-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; min-width: 0; }
+.dash-grid { display: grid; grid-template-columns: minmax(0, 1fr) 292px; gap: 16px; align-items: start; min-width: 0; }
 .dash-main { display: grid; gap: 16px; min-width: 0; }
 .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .stat-card {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
-  padding: 14px; display: grid; gap: 4px; min-width: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 15px 16px; display: grid; gap: 4px; min-width: 0; box-shadow: 0 1px 2px var(--shadow);
 }
-.stat-card span { font-size: 13px; color: var(--text-muted); }
-.stat-card strong { font-size: 24px; color: var(--text); overflow-wrap: anywhere; }
+.stat-card span { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.stat-card strong { font-size: 25px; color: var(--text); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.stat-card:nth-child(1) strong { color: var(--action); }
+.stat-card:nth-child(3) strong { color: var(--teal); }
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0; }
 .panel { display: grid; gap: 10px; align-content: start; }
 .panel-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -387,12 +402,12 @@ button:disabled { opacity: .5; cursor: default; }
 .count, .meta { font-size: 12px; color: var(--text-muted); }
 .doc-list, .wrong-list, .failed-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .doc-item, .wrong-item {
-  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px;
   background: var(--surface-muted); display: flex; justify-content: space-between; gap: 10px;
   align-items: flex-start; min-width: 0;
 }
 .doc-main { display: grid; gap: 4px; min-width: 0; }
-.doc-title { font-weight: 600; overflow-wrap: anywhere; }
+.doc-title { font-weight: 600; overflow-wrap: anywhere; line-height: 1.55; }
 .status {
   justify-self: start; font-size: 12px; color: var(--text-muted); background: var(--surface);
   border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px;
@@ -401,7 +416,9 @@ button:disabled { opacity: .5; cursor: default; }
 .status.indexed { color: var(--success); border-color: transparent; background: var(--success-bg); }
 .doc-error { margin: 0; color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
 .retry-link { color: var(--action); font-size: 13px; white-space: nowrap; }
-.wrong-item { align-items: center; }
+.wrong-item { align-items: flex-start; }
+.wrong-item > a { flex: 1; min-width: 0; line-height: 1.55; }
+.wrong-item .meta { white-space: nowrap; flex: none; }
 .side-status { display: grid; gap: 16px; min-width: 0; }
 .status-card { display: grid; gap: 8px; }
 .model-title, .queue { margin: 0; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
@@ -434,9 +451,10 @@ dd { margin: 0; color: var(--text); }
   .side-status { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 }
 @media (max-width: 768px) {
-  .dashboard-page { padding: 16px; }
   .columns { grid-template-columns: minmax(0, 1fr); }
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .state-panel, .panel { padding: 14px; }
   .doc-item { flex-direction: column; }
+  .dash-head { align-items: flex-start; }
 }
 </style>

@@ -63,26 +63,47 @@ def test_unauthorized_and_invalid_scope_do_not_generate(client):
     assert client.post(f'/api/v1/qa/sessions/{sid}/messages', json={'question': 'Q', 'document_id': 'missing'}).status_code == 404
 
 
+def test_builtin_calibration_rejects_missing_model_and_bad_provider(client):
+    url = '/api/v1/qa/calibration'
+    samples = [{'query': str(i), 'text': '相同', 'label': 1, 'split': 'fit' if i < 3 else 'holdout'}
+               for i in range(6)]
+    assert client.post(url, json={'samples': samples}).status_code == 422
+    assert client.post(url, json={'kind': 'rerank', 'use_builtin': True}).status_code == 409
+    client.app.state.settings.transport = httpx.MockTransport(
+        lambda _: httpx.Response(401, text='provider-secret')
+    )
+    response = client.post(url, json={'kind': 'vector', 'use_builtin': True})
+    assert response.status_code == 503 and 'provider-secret' not in response.text
+    assert 'vector' not in client.get(url).json()['data']
+
+
 def test_rerank_evidence_threshold_and_calibration_status(client):
     kb = h.library(client)
     h.upload_text(client,kb['id'],'reference.txt','问题的答案是蓝色。')
+    h.upload_text(client,kb['id'],'another.txt','另一个素材。')
     configure(client)
     assert client.get('/api/v1/qa/calibration').status_code == 200
     response = client.post('/api/v1/qa/calibration',json={'samples':[]})
     assert response.status_code == 422
     model = {'base_url':'https://provider.test/v1','model':'rerank','api_key':'demo-key'}
+    model['top_n'] = 1
     assert client.put('/api/v1/settings',json={'rerank':model}).is_success
     original = client.app.state.settings.transport
     def handler(request):
         if request.url.path.endswith('/rerank'):
-            return httpx.Response(200,json={'results':[{'index':0,'relevance_score':.30}]})
+            data = json.loads(request.content)
+            assert data['top_n'] == 1 and len(data['documents']) == 2
+            index = next(i for i, doc in enumerate(data['documents']) if '蓝色' in doc)
+            return httpx.Response(200, json={'results': [
+                {'index': index, 'relevance_score': .30}, {'index': 1-index, 'relevance_score': .30},
+            ]})
         return original.handle_request(request)
     client.app.state.settings.transport = httpx.MockTransport(handler)
     client.portal.call(client.app.state.qa.save_calibration, {'kind':'rerank','fingerprint':['https://provider.test/v1','rerank'],'validated':True,'semantics':'probability','mapping':[]})
     sid = client.post('/api/v1/qa/sessions',json={'kb_id':kb['id']}).json()['data']['id']
     response = client.post(f'/api/v1/qa/sessions/{sid}/messages',json={'question':'问题'})
     assert '根据关键字问题' in response.text
-    assert 'reference.txt' in response.text
+    assert 'reference.txt' in response.text and 'another.txt' not in response.text
     assert '问题的答案是蓝色' in response.text
 
 

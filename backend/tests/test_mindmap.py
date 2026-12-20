@@ -3,9 +3,11 @@ import importlib.util
 import json
 import sqlite3
 from contextlib import closing
+from io import BytesIO
 from pathlib import Path
 
 import httpx
+from docx import Document
 
 from app.db.connection import Database, prepare
 
@@ -159,7 +161,7 @@ def test_schema_thirteen_migrates_to_mindmap_without_recreating_tables(local_dat
             await database.close()
 
     version, document, columns = asyncio.run(migrated())
-    assert version == 19
+    assert version == 20
     assert document == [("旧讲义.md", 0)]
     assert {
         "id", "kb_id", "title", "owner_id", "mode", "source_refs", "tree_json",
@@ -196,7 +198,7 @@ def test_single_file_generates_title_hierarchy_and_saves_map(client):
     assert section["ref"]["kind"] == "heading" and section["ref"]["heading"] == "第一节"
     leaf = section["children"][0]
     assert leaf["name"] == "核心要点"
-    assert len(leaf["name"]) <= 20
+    assert "不超过20字" not in calls[0]["messages"][0]["content"]
     assert leaf["ref"]["kind"] == "point"
     assert leaf["ref"]["document_id"] == doc["id"]
     assert leaf["ref"]["heading"] == "第一节"
@@ -224,20 +226,85 @@ def test_single_file_generates_title_hierarchy_and_saves_map(client):
     assert json.loads(rows[0][2])["name"] == "讲义.md"
 
 
-def test_tree_structure_and_point_length_are_validated(client):
-    kb = h.library(client, "校验库")
-    doc = h.upload_text(client, kb["id"], "讲义.md", "# 讲义\n\n## 第一章\n\n正文。")
+def test_mindmap_retry_truncation_and_wrapped_json(client):
+    configure(client, SINGLE_TREE)
+    kb = h.library(client, "重试测试")
+    doc = h.upload_text(client, kb["id"], "资料.txt", "本周学习内容。")
+    calls = []
+
+    def handler(request):
+        calls.append(json.loads(request.content))
+        if len(calls) == 1:
+            choice = {"finish_reason": "length", "message": {"content": '{"title":"截断'}}
+        else:
+            content = '<think>分析</think>\n```json\n{"tree":{"title":"根","children":[{"title":"本周,]内容"},],}}\n```'
+            choice = {"finish_reason": "stop", "message": {"content": content}}
+        return httpx.Response(200, json={"choices": [choice]})
+
+    client.app.state.settings.transport = httpx.MockTransport(handler)
+    response = client.post(BASE + "/generate", json={"mode": "single", "document_id": doc["id"]})
+    assert response.is_success, response.text
+    assert len(calls) == 2 and "长度上限" in calls[1]["messages"][0]["content"]
+    assert response.json()["data"]["tree"]["children"][0]["name"] == "本周,]内容"
+
+
+def test_document_without_headings_accepts_topic_groups(client):
+    kb = h.library(client, "无标题资料库")
+    buffer = BytesIO()
+    document = Document()
+    document.add_paragraph("野指针是指向已释放内存的指针，访问它会导致程序崩溃。")
+    document.add_paragraph("避免方式包括初始化指针、释放后置空和优先使用智能指针。")
+    document.save(buffer)
+    uploaded = client.post(
+        f"{h.KB}/{kb['id']}/documents",
+        files=[(
+            "files",
+            (
+                "无标题讲义.docx", buffer.getvalue(),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ),
+        )],
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    h.settle(client)
+    doc = uploaded.json()["data"][0]
     configure(client, {
         "title": "根",
         "children": [{
-            "title": "第一章",
-            "children": [{"title": "这是一个明显超过二十个字的要点内容用于校验长度限制"}],
+            "title": "野指针成因与规避",
+            "children": [{"title": "初始化并在释放后置空指针"}, {"title": "优先使用智能指针"}],
         }],
     })
-    too_long = client.post(BASE + "/generate", json={"mode": "single", "document_id": doc["id"]})
-    assert too_long.status_code == 422, too_long.text
-    assert too_long.json()["code"] == 1001
-    assert "20" in too_long.json()["message"]
+    response = client.post(BASE + "/generate", json={"mode": "single", "document_id": doc["id"]})
+    assert response.status_code == 200, response.text
+    root = response.json()["data"]["tree"]
+    assert root["name"] == "无标题讲义.docx"
+    branch = root["children"][0]
+    assert branch["name"] == "野指针成因与规避"
+    assert branch["ref"]["kind"] == "point"
+    assert branch["ref"]["heading"] == "无标题讲义.docx"
+    assert branch["children"][0]["ref"]["kind"] == "point"
+    assert branch["children"][0]["ref"]["heading"] == "无标题讲义.docx"
+
+
+def test_long_points_round_trip_and_tree_structure_is_validated(client):
+    kb = h.library(client, "校验库")
+    doc = h.upload_text(client, kb["id"], "讲义.md", "# 讲义\n\n## 第一章\n\n正文。")
+    point = "即使要点包含完整的描述和示例，也要保留每一句话并允许保存。" * 9
+    calls = configure(client, {
+        "title": "根",
+        "children": [{"title": "第一章", "children": [{"title": point}]}],
+    })
+    generated = client.post(BASE + "/generate", json={"mode": "single", "document_id": doc["id"]})
+    assert generated.is_success and len(calls) == 1
+    data = generated.json()["data"]
+    leaf = node_by_name(data["tree"], point)
+    url = BASE + "/" + data["id"]
+    assert client.patch(url, json={"tree": data["tree"]}).is_success
+    assert client.post(url + "/rename", json={"node_id": leaf["id"], "name": point + "修改"}).is_success
+    exported = client.get(url + "/export", params={"format": "json"}).json()
+    imported = client.post(BASE + "/import", json=exported)
+    assert node_by_name(imported.json()["data"]["tree"], point + "修改")
     configure(client, {
         "title": "根",
         "children": [{

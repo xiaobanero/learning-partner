@@ -5,6 +5,8 @@ from datetime import UTC, datetime
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
 
+from app.db.connection import MIGRATIONS
+
 
 def start_log(data: Path) -> logging.Logger:
     folder = data / "logs"
@@ -23,7 +25,7 @@ def start_log(data: Path) -> logging.Logger:
                 "time": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
                 "event": "started",
                 "data_dir": str(data),
-                "schema": 19,
+                "schema": len(MIGRATIONS),
                 "mode": os.environ.get("ACCESS_MODE", "local"),
             },
             ensure_ascii=False,

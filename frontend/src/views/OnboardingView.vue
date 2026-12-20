@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { requestLibraries, type Library } from '../api/libraries'
 import { importUrl, uploadDocuments } from '../api/documents'
 import { finishOnboarding, importSample, onboardingStatus } from '../api/onboarding'
-import { requestSettings } from '../api/settings'
+import { requestSettings, servicePatch } from '../api/settings'
 import { useAuth } from '../stores/auth'
 
 const auth = useAuth()
@@ -22,6 +22,10 @@ const error = ref('')
 const notice = ref('')
 const busy = ref('')
 const importFailed = ref(false)
+const requiredModels = ['llm', 'embedding'] as const
+const modelNames = { llm: 'LLM', embedding: 'Embedding' }
+const configured = reactive({ llm: false, embedding: false, rerank: '', tavily: false })
+const modelError = ref('')
 const passed = reactive({ llm: false, embedding: false })
 const skipped = reactive({ rerank: false, tavily: false })
 const draft = reactive({
@@ -52,8 +56,13 @@ async function load() {
     const current = await requestSettings()
     chunkSize.value = current.retrieval.chunk_size
     overlap.value = current.retrieval.overlap
-    passed.llm = Boolean(current.llm.last_test_at && current.llm.api_key)
-    passed.embedding = Boolean(current.embedding.last_test_at && current.embedding.dimension)
+    for (const service of requiredModels) {
+      configured[service] = Boolean(current[service].api_key)
+      passed[service] = configured[service] && Boolean(current[service].last_test_at)
+    }
+    passed.embedding = passed.embedding && Boolean(current.embedding.dimension)
+    configured.rerank = current.rerank.api_key ? current.rerank.model || '已配置' : ''
+    configured.tavily = Boolean(current.tavily.api_key)
     draft.llm.base_url = current.llm.base_url || ''
     draft.llm.model = current.llm.model || ''
     draft.embedding.base_url = current.embedding.base_url || ''
@@ -71,16 +80,18 @@ async function testModel(service: 'llm' | 'embedding') {
   if (busy.value) return
   busy.value = service
   error.value = ''
+  modelError.value = service
   passed[service] = false
   const fields = draft[service]
   try {
-    const patch = {
+    const patch = servicePatch({
       base_url: fields.base_url.trim(),
       model: fields.model.trim(),
-      api_key: fields.api_key.trim(),
-    }
+    }, fields.api_key, false)
     await requestSettings('/test/' + service, 'POST', patch)
     await requestSettings('', 'PUT', { [service]: patch })
+    fields.api_key = ''
+    configured[service] = true
     passed[service] = true
     if (modelsReady.value) await focusNext()
   } catch (failure) {
@@ -218,7 +229,10 @@ onMounted(load)
       <RouterLink v-if="!waiting" to="/libraries">查看知识库</RouterLink>
     </section>
     <template v-else>
-      <h1>首启向导</h1>
+      <div class="actions">
+        <h1>首启向导</h1>
+        <RouterLink to="/">返回工作台</RouterLink>
+      </div>
       <p class="lead">先确认模型，再建立第一个知识库，最后导入资料。</p>
       <ol class="steps">
         <li :aria-current="step === 1 ? 'step' : undefined">模型</li>
@@ -227,36 +241,32 @@ onMounted(load)
       </ol>
 
       <div v-if="step === 1" class="stack">
-        <fieldset aria-label="LLM">
-          <h2>LLM</h2>
-          <label>Base URL<input v-model="draft.llm.base_url" autocomplete="off" spellcheck="false" /></label>
-          <label>API Key<input v-model="draft.llm.api_key" type="password" autocomplete="new-password" /></label>
-          <label>模型名称<input v-model="draft.llm.model" /></label>
-          <p v-if="passed.llm" role="status">通过</p>
-          <p v-if="error && busy !== 'embedding'" role="alert">{{ error }}</p>
-          <button type="button" :disabled="!!busy" @click="testModel('llm')">
-            {{ busy === 'llm' ? '测试中' : '测试' }}
-          </button>
-        </fieldset>
-        <fieldset aria-label="Embedding">
-          <h2>Embedding</h2>
-          <label>Base URL<input v-model="draft.embedding.base_url" autocomplete="off" spellcheck="false" /></label>
-          <label>API Key<input v-model="draft.embedding.api_key" type="password" autocomplete="new-password" /></label>
-          <label>模型名称<input v-model="draft.embedding.model" /></label>
-          <p v-if="passed.embedding" role="status">通过</p>
-          <p v-if="error && busy !== 'llm' && !passed.embedding" role="alert">{{ error }}</p>
-          <button type="button" :disabled="!!busy" @click="testModel('embedding')">
-            {{ busy === 'embedding' ? '测试中' : '测试' }}
-          </button>
+        <p v-if="error && !modelError" role="alert">{{ error }}</p>
+        <fieldset v-for="service in requiredModels" :key="service" :aria-label="modelNames[service]" :disabled="!!busy">
+          <h2>{{ modelNames[service] }}</h2>
+          <template v-if="passed[service]">
+            <p role="status">{{ draft[service].model }} · 使用已保存的密钥 · 自检通过</p>
+            <RouterLink to="/settings">更换模型或密钥</RouterLink>
+          </template>
+          <template v-else>
+            <label>Base URL<input v-model="draft[service].base_url" autocomplete="off" spellcheck="false" /></label>
+            <label>API Key<input v-model="draft[service].api_key" type="password" autocomplete="new-password"
+              :placeholder="configured[service] ? '留空使用已保存的密钥' : '请输入密钥'" /></label>
+            <label>模型名称<input v-model="draft[service].model" /></label>
+            <p v-if="error && modelError === service" role="alert">{{ error }}</p>
+            <button type="button" @click="testModel(service)">{{ busy === service ? '测试中' : '测试' }}</button>
+          </template>
         </fieldset>
         <fieldset aria-label="Rerank">
           <h2>Rerank（可选）</h2>
-          <button type="button" @click="skipped.rerank = true">跳过</button>
+          <p v-if="configured.rerank">{{ configured.rerank }} · 已配置</p>
+          <button v-else type="button" @click="skipped.rerank = true">跳过</button>
           <p v-if="skipped.rerank" role="status">已跳过</p>
         </fieldset>
         <fieldset aria-label="Tavily">
           <h2>Tavily（可选）</h2>
-          <button type="button" @click="skipped.tavily = true">跳过</button>
+          <p v-if="configured.tavily">已配置</p>
+          <button v-else type="button" @click="skipped.tavily = true">跳过</button>
           <p v-if="skipped.tavily" role="status">已跳过</p>
         </fieldset>
         <button ref="nextButton" type="button" class="primary" :disabled="!modelsReady" @click="step = 2">下一步</button>
@@ -300,17 +310,45 @@ onMounted(load)
 </template>
 
 <style scoped>
-.wizard { max-width: 880px; }
-.lead, .wizard p { color: var(--subtle); line-height: 1.7; }
-.steps { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 18px 0; padding: 0; list-style: none; }
-.steps li { color: var(--subtle); }
-.steps [aria-current='step'] { color: var(--action); font-weight: 700; }
+.wizard { max-width: 880px; margin: 0 auto; min-width: 0; }
+.wizard > .actions { justify-content: space-between; align-items: center; gap: 12px; }
+.wizard > .actions a { color: var(--action); font-size: 13px; }
+.lead, .wizard p { color: var(--subtle); line-height: 1.7; font-size: 14px; }
+.lead { margin-top: 6px; }
+.steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; padding: 0; list-style: none; }
+.steps li {
+  color: var(--text-muted); font-size: 13px; border: 1px solid var(--line); background: var(--surface);
+  border-radius: 999px; padding: 5px 14px;
+}
+.steps [aria-current='step'] { color: var(--action); border-color: var(--chip-line); background: var(--action-soft); font-weight: 700; }
 .stack { display: grid; gap: 14px; }
-fieldset { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 16px; min-width: 0; }
-h2 { font-size: 16px; margin-bottom: 10px; }
-label { display: grid; gap: 6px; margin-bottom: 10px; font-size: 14px; font-weight: 600; }
-input, textarea { width: 100%; max-width: 100%; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; font: inherit; font-weight: 400; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.primary { background: var(--action); color: var(--on-action); }
+fieldset {
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 18px 20px;
+  min-width: 0; box-shadow: 0 1px 2px var(--shadow);
+}
+h2 { font-size: 16px; margin-bottom: 12px; }
+label { display: grid; gap: 6px; margin-bottom: 10px; font-size: 13px; font-weight: 500; color: var(--text-muted); }
+input, textarea {
+  width: 100%; max-width: 100%; height: 40px; border: 1px solid var(--line-strong); border-radius: 9px;
+  padding: 0 11px; font: inherit; font-weight: 400; font-size: 14px; color: var(--text); background: var(--surface);
+}
+textarea { height: auto; padding: 9px 11px; }
+input[type="file"] { height: auto; padding: 7px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.stack > .actions { margin-top: 4px; }
+.stack > .primary { justify-self: start; }
+button {
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 9px;
+  padding: 8px 14px; font-size: 13px; color: var(--text); min-height: 38px;
+}
+button:not(:disabled):not(.primary):hover { background: var(--action-soft); border-color: var(--chip-line); color: var(--action); }
+button:disabled { opacity: .55; cursor: default; }
+.primary { background: var(--action); border-color: var(--action); color: var(--on-action); font-weight: 600; }
+.primary:not(:disabled):hover { background: var(--action-hover); color: var(--on-action); }
 .wizard [role='alert'] { color: var(--danger); }
+@media (max-width: 768px) {
+  fieldset { padding: 14px; }
+  .wizard > .actions { align-items: flex-start; flex-direction: column; }
+  .stack > .actions button { flex: 1 1 auto; justify-content: center; }
+}
 </style>

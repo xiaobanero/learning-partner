@@ -84,10 +84,10 @@ function showEmpty(group: PaletteRow['group']) {
 
 <style scoped>
 .palette-shade {
-  position: fixed; inset: 0; z-index: 5; border: 0; background: var(--overlay); padding: 0;
+  position: fixed; inset: 0; z-index: 50; border: 0; background: var(--overlay); padding: 0;
 }
 .palette {
-  position: fixed; z-index: 6; top: 72px; left: 50%; transform: translateX(-50%);
+  position: fixed; z-index: 60; top: 76px; left: 50%; transform: translateX(-50%);
   width: min(640px, calc(100vw - 32px)); max-height: min(70vh, 560px);
   display: flex; flex-direction: column; background: var(--surface); color: var(--text);
   border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 80px var(--shadow);

@@ -1,5 +1,3 @@
-import { chartColors, type ChartColors } from '../stores/theme'
-
 export interface MindmapRef {
   kind?: string
   document_id?: string
@@ -89,15 +87,6 @@ export interface ImportedMindmap {
   [key: string]: unknown
 }
 
-export interface EchartsTreeNode {
-  id: string
-  name: string
-  fullName: string
-  itemStyle: { borderColor: string; borderWidth: number }
-  label?: undefined
-  children?: EchartsTreeNode[]
-}
-
 export interface WritebackState {
   mode: 'supported' | 'alias' | 'point' | 'unsupported'
   canCheckbox: boolean
@@ -126,12 +115,6 @@ export function renameNode(tree: MindmapNode, id: string, name: string): Mindmap
   const target = findNode(copy, id)
   if (target) target.name = name
   return copy
-}
-
-export function truncateLabel(name: string, limit = 12) {
-  const chars = [...String(name || '')]
-  if (chars.length <= limit) return chars.join('')
-  return chars.slice(0, Math.max(1, limit - 1)).join('') + '…'
 }
 
 export function writebackState(node: MindmapNode): WritebackState {
@@ -207,25 +190,4 @@ export function parseImportJson(text: string): ImportedMindmap {
   }
   const title = typeof record.title === 'string' && record.title.trim() ? record.title : tree.name
   return { ...record, title, tree: tree as unknown as MindmapNode }
-}
-
-export function toEchartsNode(
-  node: MindmapNode,
-  selected?: string,
-  colors: ChartColors = chartColors('light'),
-): EchartsTreeNode {
-  const active = selected === node.id
-  const result: EchartsTreeNode = {
-    id: node.id,
-    name: node.name,
-    fullName: node.name,
-    itemStyle: {
-      borderColor: active ? colors.selectedBorder : colors.nodeBorder,
-      borderWidth: active ? 3 : 1,
-    },
-  }
-  if (node.children && node.children.length) {
-    result.children = node.children.map(child => toEchartsNode(child, selected, colors))
-  }
-  return result
 }

@@ -45,6 +45,7 @@ const parts = computed(() => {
     <div class="actions">
       <RouterLink :to="'/reader/' + hit.document_id + '?chunk=' + hit.chunk_id">定位原文</RouterLink>
       <RouterLink :to="explainHref(hit.document_id, hit.chunk_id)">讲解这段</RouterLink>
+      <RouterLink :to="{ path: '/qa', query: { kb_id: hit.kb_id, document_id: hit.document_id, from_search: '1' } }">围绕此资料提问</RouterLink>
     </div>
   </article>
 </template>

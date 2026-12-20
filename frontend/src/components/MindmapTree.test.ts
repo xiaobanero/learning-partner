@@ -4,10 +4,10 @@ import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import MindmapTree from './MindmapTree.vue'
-import { chartColors } from '../stores/theme'
+import { layoutTree, wrapLines } from './mindmapLayout'
 import {
-  flattenNodes, findNode, nodeSourceHref, parseImportJson, renameNode, toEchartsNode,
-  toExportJson, toMarkdownOutline, truncateLabel, writebackState,
+  flattenNodes, findNode, nodeSourceHref, parseImportJson, renameNode,
+  toExportJson, toMarkdownOutline, writebackState,
   type MindmapData, type MindmapNode,
 } from './mindmapTree'
 
@@ -113,30 +113,33 @@ test('export JSON round-trips order, text and sources and markdown outlines are 
   )
 })
 
-test('chart conversion truncates long labels and marks the selected node', () => {
-  expect(truncateLabel('这是一个非常长的节点标题文本', 10).length).toBeLessThanOrEqual(10)
-  expect(truncateLabel('这是一个非常长的节点标题文本', 10).endsWith('…')).toBe(true)
-  expect(truncateLabel('短标题', 10)).toBe('短标题')
-  const chartNode = toEchartsNode(tree, 'section')
-  expect(chartNode.name).toBe('讲义.md')
-  expect(chartNode.children?.[0].name).toBe('第一章')
-  expect(chartNode.children?.[0].children?.[0].itemStyle.borderWidth).toBe(3)
-  expect(chartNode.children?.[0].label).toBeUndefined()
+test('wraps every label without truncating Chinese, Latin identifiers or emoji', () => {
+  const text = '学习时应把资料中的概念和知识点结合起来，配合例题来理解。Mindmap_2026 📘'
+  const lines = wrapLines(text, 10, s => [...s].length)
+  expect(lines.length).toBeGreaterThan(3)
+  expect(lines.join('')).toBe(text)
+  expect(lines.some(line => line.includes('📘'))).toBe(true)
 })
 
-test('chart node borders follow the active theme palette', () => {
-  const light = chartColors('light')
-  const dark = chartColors('dark')
-  const lightSelected = toEchartsNode(tree, 'section', light)
-  const lightPlain = toEchartsNode(tree, undefined, light)
-  const darkSelected = toEchartsNode(tree, 'section', dark)
-  const darkPlain = toEchartsNode(tree, undefined, dark)
-  expect(lightSelected.children?.[0].children?.[0].itemStyle.borderColor).toBe(light.selectedBorder)
-  expect(lightPlain.itemStyle.borderColor).toBe(light.nodeBorder)
-  expect(darkSelected.children?.[0].children?.[0].itemStyle.borderColor).toBe(dark.selectedBorder)
-  expect(darkPlain.itemStyle.borderColor).toBe(dark.nodeBorder)
-  expect(dark.selectedBorder).not.toBe(light.selectedBorder)
-  expect(dark.nodeBorder).not.toBe(light.nodeBorder)
+test('subtrees leave vertical space for wrapped points and can be folded independently', () => {
+  const model = { ...tree, children: [...tree.children, {
+    id: 'more', name: '长句'.repeat(70), children: [],
+  }] }
+  const measure = (s: string) => s.length * 16
+  const { boxes, width, height } = layoutTree(model, new Set(), measure)
+  for (const box of boxes) {
+    expect(box.x + box.width).toBeLessThan(width)
+    expect(box.y + box.height).toBeLessThan(height)
+    expect(box.y).toBeGreaterThan(0)
+    for (const other of boxes) {
+      if (box === other) continue
+      expect(box.x + box.width <= other.x || other.x + other.width <= box.x ||
+        box.y + box.height <= other.y || other.y + other.height <= box.y).toBe(true)
+    }
+  }
+  const folded = layoutTree(model, new Set(['chapter']), measure)
+  expect(folded.boxes.map(box => box.node.id)).toEqual(['root', 'chapter', 'more'])
+  expect(boxes.at(-1)?.lines.join('')).toBe('长句'.repeat(70))
 })
 
 test('tree component exposes an accessible image role and text outline', async () => {

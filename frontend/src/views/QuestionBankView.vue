@@ -504,7 +504,7 @@ watch(() => form.value.type, type => {
       <label>搜索题干
         <input v-model="filters.q" aria-label="搜索题干" placeholder="搜索题干" @keyup.enter="search" />
       </label>
-      <button type="button" @click="search">搜索</button>
+      <button type="button" class="primary" @click="search">搜索</button>
     </div>
 
     <div class="toolbar actions" aria-label="题库操作">
@@ -741,15 +741,17 @@ watch(() => form.value.type, type => {
             <td>
               <input v-model="selected" type="checkbox" :value="item.id" :aria-label="'选择 ' + item.stem" />
             </td>
-            <td>{{ TYPE_LABELS[item.type] || item.type }}</td>
+            <td class="nowrap"><span class="type-pill">{{ TYPE_LABELS[item.type] || item.type }}</span></td>
             <td class="stem-cell">{{ item.stem }}</td>
-            <td>{{ item.difficulty ?? '—' }}</td>
-            <td>{{ originLabel(item.origin) }}</td>
-            <td>{{ item.tags.join('、') || '—' }}</td>
-            <td class="row-actions">
-              <button type="button" @click="openDetail(item)">详情</button>
-              <button type="button" :disabled="busy" @click="openEdit(item)">编辑</button>
-              <button type="button" :disabled="busy" @click="removeQuestion(item)">删除</button>
+            <td class="nowrap center">{{ item.difficulty ?? '—' }}</td>
+            <td class="nowrap">{{ originLabel(item.origin) }}</td>
+            <td class="tag-cell">{{ item.tags.join('、') || '—' }}</td>
+            <td>
+              <div class="row-actions">
+                <button type="button" @click="openDetail(item)">详情</button>
+                <button type="button" :disabled="busy" @click="openEdit(item)">编辑</button>
+                <button type="button" :disabled="busy" class="danger-text" @click="removeQuestion(item)">删除</button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -766,54 +768,108 @@ watch(() => form.value.type, type => {
 </template>
 
 <style scoped>
-.bank-page { max-width: 1400px; margin: auto; padding: 28px 24px; min-width: 0; }
-.page-heading p { margin-top: 8px; color: var(--subtle); }
-.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 14px 0; }
-.toolbar label { display: grid; gap: 4px; font-size: 13px; color: var(--subtle); min-width: 0; }
+.bank-page { max-width: 1400px; margin: 0 auto; padding: 0; min-width: 0; display: grid; gap: 14px; }
+.page-heading { margin-bottom: 2px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 0; }
+.filters {
+  display: grid; grid-template-columns: repeat(5, minmax(120px, 1fr)) auto; gap: 12px;
+  align-items: end; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; padding: 14px 16px;
+}
+.filters button {
+  height: 38px; padding: 0 20px; border-radius: 8px; border: 1px solid var(--action);
+  background: var(--action); color: var(--on-action); font-weight: 600; font-size: 13px;
+}
+.filters button:not(:disabled):hover { background: var(--action-hover); color: var(--on-action); }
+.toolbar label { display: grid; gap: 5px; font-size: 12px; font-weight: 500; color: var(--subtle); min-width: 0; }
 .toolbar select, .toolbar input, .panel input, .panel select, .panel textarea {
-  padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: 6px; font: inherit;
-  color: var(--text); background: var(--surface); max-width: 100%; min-width: 0;
+  height: 38px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit;
+  font-weight: 400; font-size: 14px; color: var(--text); background: var(--surface); max-width: 100%; min-width: 0;
 }
+.panel textarea { height: auto; padding: 8px 10px; }
 .toolbar button, .row-actions button, .panel button, .pager button {
-  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 7px 11px;
-  cursor: pointer; color: inherit; font-size: 13px;
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 8px; padding: 7px 11px;
+  cursor: pointer; color: var(--text); font-size: 13px;
 }
-.toolbar button:disabled, .panel button:disabled, .pager button:disabled { opacity: .5; cursor: default; }
-.primary { background: var(--action) !important; border-color: var(--action) !important; color: var(--on-action) !important; }
-.batch { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.toolbar button:not(:disabled):not(.primary):hover, .panel button:not(:disabled):not(.primary):hover,
+.pager button:not(:disabled):hover, .row-actions button:not(:disabled):hover {
+  background: var(--action-soft); border-color: var(--chip-line); color: var(--action);
+}
+.toolbar button:disabled, .panel button:disabled, .pager button:disabled, .row-actions button:disabled {
+  opacity: .5; cursor: default;
+}
+.primary { background: var(--action) !important; border-color: var(--action) !important; color: var(--on-action) !important; font-weight: 600; }
+.primary:not(:disabled):hover { background: var(--action-hover) !important; color: var(--on-action) !important; }
+.filters .primary { height: 38px; padding: 0 20px; border-radius: 8px; font-size: 13px; }
+.actions {
+  align-items: center; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; padding: 10px 14px; gap: 8px;
+}
+.batch { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-left: auto; }
+.batch label { display: flex; align-items: center; gap: 6px; }
+.batch select { width: 68px; height: 34px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 .panel {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
-  margin: 14px 0; display: grid; gap: 10px; min-width: 0; overflow-wrap: anywhere;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px;
+  margin: 0; display: grid; gap: 12px; min-width: 0; overflow-wrap: anywhere;
 }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .panel-head h2 { font-size: 17px; }
-.panel fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.panel fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-width: 0; }
 .panel legend { font-size: 13px; color: var(--subtle); padding: 0 4px; }
 .panel .check { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; font-size: 13px; }
 .panel .check input { width: 16px; height: 16px; }
-.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.form-grid label { display: grid; gap: 4px; font-size: 13px; color: var(--subtle); min-width: 0; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.form-grid label { display: grid; gap: 5px; font-size: 13px; color: var(--subtle); min-width: 0; }
 .form-grid .wide { grid-column: 1 / -1; }
 .panel-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.options { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+.options { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
 .sources p { margin: 4px 0; font-size: 13px; overflow-wrap: anywhere; }
 .sources a { color: var(--action); display: inline; }
 .bad { color: var(--danger); }
 .preview-list, .report-list { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; }
-.empty { padding: 22px; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface); }
-.empty p { margin: 2px 0; }
+.empty { padding: 28px 22px; border: 1px dashed var(--line-strong); border-radius: 14px; background: var(--surface); text-align: center; }
+.empty p { margin: 3px 0; }
 .hint { color: var(--subtle); font-size: 13px; margin: 0; }
-.table-wrap { width: 100%; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
-table { width: 100%; border-collapse: collapse; min-width: 720px; font-size: 13px; }
-th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { color: var(--subtle); font-weight: 500; }
-.stem-cell { overflow-wrap: anywhere; min-width: 200px; }
-.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.pager { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--subtle); }
+.table-wrap {
+  width: 100%; overflow-x: auto; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: 0 1px 2px var(--shadow);
+}
+table { width: 100%; border-collapse: collapse; min-width: 920px; font-size: 13.5px; }
+th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+th {
+  color: var(--text-muted); font-weight: 600; font-size: 12px; background: var(--surface-muted);
+  border-bottom-color: var(--line); white-space: nowrap;
+}
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--surface-muted); }
+th:first-child, td:first-child { width: 44px; padding-right: 4px; }
+.nowrap { white-space: nowrap; }
+.center { text-align: center; }
+.type-pill {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+  background: var(--action-soft); color: var(--action); font-size: 12px; font-weight: 500;
+}
+.stem-cell { overflow-wrap: anywhere; min-width: 280px; line-height: 1.65; }
+.tag-cell { color: var(--text-muted); max-width: 180px; overflow-wrap: anywhere; }
+.row-actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+.row-actions button { padding: 5px 9px; font-size: 12.5px; white-space: nowrap; }
+.danger-text:not(:disabled):hover { color: var(--danger) !important; background: var(--danger-bg) !important; border-color: var(--danger-line) !important; }
+.pager {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px;
+  color: var(--subtle); padding: 2px 4px;
+}
+.pager span:first-child { font-weight: 600; color: var(--text); }
+.pager button { margin-left: 0; }
+@media (max-width: 1100px) {
+  .filters { grid-template-columns: repeat(3, minmax(120px, 1fr)); }
+  .filters button { grid-column: 1 / -1; }
+}
 @media (max-width: 768px) {
-  .bank-page { padding: 16px; }
   .form-grid { grid-template-columns: minmax(0, 1fr); }
-  .toolbar label { flex: 1 1 140px; }
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; }
+  .batch { margin-left: 0; width: 100%; }
+  .actions { align-items: stretch; }
+  .actions > button { flex: 1 1 auto; justify-content: center; }
 }
 </style>

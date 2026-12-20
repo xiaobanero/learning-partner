@@ -201,6 +201,14 @@ class ILinkClient:
         return ""
 
     @staticmethod
+    def extract_files(msg):
+        items = msg.get("item_list") or msg.get("items") or []
+        if not isinstance(items, list):
+            return []
+        return [item["file_item"] for item in items if isinstance(item, dict)
+                and isinstance(item.get("file_item"), dict)]
+
+    @staticmethod
     def extract_sender(msg):
         if not isinstance(msg, dict):
             return ""
@@ -236,6 +244,9 @@ class ILinkClient:
                 str(msg.get("create_time") or msg.get("timestamp") or ""),
             ]
         )
+        files = ILinkClient.extract_files(msg)
+        if files:
+            seed += "|" + repr(files)
         return "h-" + hashlib.sha256(seed.encode("utf8")).hexdigest()[:24]
 
     @staticmethod

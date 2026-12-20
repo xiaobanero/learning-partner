@@ -7,6 +7,7 @@ from app.agents.quiz import (
     MAX_TOTAL,
     MIN_TOTAL,
     SCOPES,
+    TYPE_LABELS,
     TYPES,
     QuizError,
     options_for_present,
@@ -21,6 +22,18 @@ from app.core.timezone import timestamp
 from app.rag.qa import completion
 from app.services.access import AccessDenied
 from app.services.libraries import LibraryError
+
+GENERATION_RULES = {
+    "single": '单选题，options 为四个不重复的选项文本，按 A、B、C、D 排列，不带字母前缀。'
+              '仅一个正确选项，answer 写对应的大写字母，例如 "B"。解析先写“正确答案是B。”再说明依据。',
+    "multiple": '多选题，题干问“哪些”，options 为四个不重复的选项文本，按 A、B、C、D 排列，不带字母前缀。'
+                '必须设计至少两个不同的正确选项，不能只有一个。answer 用英文逗号连接所有正确字母，例如 "A,C"。'
+                '解析先写“正确答案是A、C。”再逐项说明依据。',
+    "judge": '判断题，题干用陈述句，options 固定为 ["正确","错误"]，answer 只能为 "正确" 或 "错误"。'
+             '解析第一句必须明确给出与 answer 相同的判断，再说明依据。',
+    "blank": '填空题，题干仅一个 ____ 空位，不写 options。answer 用非空字符串，解析必须包含所填答案原文。',
+    "short": '简答题，不写 options。answer 给出完整参考答案，rubric 是包含 3 到 5 条评分要点的字符串，各项用中文分号分隔。',
+}
 
 
 def _int(value):
@@ -357,7 +370,9 @@ class Exams:
         rule = (
             f"本次要求：type={qtype}，count=1，difficulty={difficulty}，"
             f"include_explanation={flag}。只能依据提供的 chunks 出题，答案与解析一致，"
-            "简答题给出 3–5 条 rubric。只输出 JSON 对象 {\"questions\": [...]}，不要其他说明。"
+            "只输出 JSON 对象 {\"questions\": [...]}，不要其他说明。每题必须包含 stem、type、answer。"
+            f"本题要求：{GENERATION_RULES[qtype]}示例字母仅说明格式，务必根据资料确定实际答案。"
+            + ("必须提供非空 explanation。" if include_explanation else "无需输出 explanation。")
         )
         system = pinned["prompt"].strip() + "\n\n" + rule
         payload = {
@@ -491,12 +506,17 @@ class Exams:
                         break
                     except QuizError as exc:
                         reason = exc.message
+                        if attempt == 0:
+                            messages[0] = {
+                                "role": "system",
+                                "content": messages[0]["content"] + f"\n上次未通过校验：{reason}。请按本题要求重新设计题目并检查答案。",
+                            }
                     except Exception:  # noqa: BLE001 - 模型失败按一次重试处理
                         reason = "模型服务不可用"
                     if attempt == 1:
                         break
                 if parsed is None:
-                    raise QuizError(422, f"出题失败：{reason}")
+                    raise QuizError(422, f"出题失败：第 {index + 1} 道新题（{TYPE_LABELS[qtype]}）{reason}")
                 row, snapshot = self._generated_snapshot(
                     parsed, difficulty, actor.id, stamp
                 )

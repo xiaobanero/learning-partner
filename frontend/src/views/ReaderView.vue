@@ -415,27 +415,46 @@ watch(panel, value => {
 </template>
 
 <style scoped>
-.reader-page { width: 100%; min-width: 0; }
-.reader-bar, .reader-actions, .pager { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.reader-bar { justify-content: space-between; margin-bottom: 12px; }
-h1 { font-size: 22px; overflow-wrap: anywhere; }
-.reader-bar p, .where { color: var(--subtle); font-size: 13px; }
+.reader-page { width: 100%; min-width: 0; display: grid; gap: 14px; }
+.reader-bar, .reader-actions, .pager { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.reader-bar {
+  position: relative; z-index: 2;
+  justify-content: space-between; align-items: flex-start; margin-bottom: 0; gap: 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px;
+  box-shadow: 0 1px 2px var(--shadow);
+}
+h1 { font-size: 22px; overflow-wrap: anywhere; line-height: 1.4; }
+.reader-bar p, .where { color: var(--subtle); font-size: 12.5px; margin-top: 3px; line-height: 1.5; }
+.reader-actions { justify-content: flex-end; }
+.reader-actions > a, .reader-actions > button {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 11px;
+  font-size: 12.5px; color: var(--text); gap: 5px;
+}
+.reader-actions > a { color: var(--action); }
+.reader-actions > a:hover, .reader-actions > button:not(:disabled):hover {
+  background: var(--action-soft); border-color: var(--chip-line); color: var(--action);
+}
+.reader-actions > button[aria-pressed="true"] { background: var(--action-soft); border-color: var(--chip-line); color: var(--action); font-weight: 600; }
 .reader-actions a, .notes a { color: var(--action); }
-.text-pane { display: flex; flex-direction: column; min-width: 0; height: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
-.text-pane.fullscreen { position: fixed; inset: 12px; z-index: 30; height: auto; }
-.pager { padding: 10px 14px; border-bottom: 1px solid var(--line); }
-.pager input { width: 5em; border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 8px; }
-.text-scroll { overflow: auto; min-height: 240px; max-height: calc(100vh - 240px); flex: 1; padding: 8px 16px 20px; }
+.text-pane { display: flex; flex-direction: column; min-width: 0; height: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.text-pane.fullscreen { position: fixed; inset: 12px; z-index: 30; height: auto; box-shadow: 0 24px 80px var(--shadow); }
+.pager { padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface-muted); }
+.pager p { color: var(--text-muted); font-size: 13px; }
+.pager label { display: inline-flex; align-items: center; gap: 6px; color: var(--subtle); font-size: 12px; }
+.pager input { width: 5.5em; height: 34px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 8px; color: var(--text); background: var(--surface); }
+.pager button { border: 1px solid var(--line-strong); background: var(--surface); border-radius: 8px; padding: 6px 11px; font-size: 12.5px; color: var(--text); }
+.text-scroll { overflow: auto; min-height: 240px; max-height: calc(100vh - 240px); flex: 1; padding: 10px 18px 22px; }
 .block { margin: 12px 0; scroll-margin: 16px; }
-.block-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.block-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
 .block.located { animation: reader-locate 3s linear forwards; }
 .notes, .chat { display: grid; gap: 10px; }
 .notes ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .notes li, .chat form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .answer { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 .hint { color: var(--subtle); font-size: 13px; }
-textarea { width: 100%; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px; font: inherit; }
+textarea { width: 100%; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; font: inherit; color: var(--text); background: var(--surface); }
 button[type=submit] { background: var(--action); color: var(--on-action); border-radius: 8px; padding: 8px 14px; }
+button[type=submit]:not(:disabled):hover { background: var(--action-hover); color: var(--on-action); }
 @keyframes reader-locate {
   0%, 70% { background: var(--mark-bg); }
   100% { background: transparent; }

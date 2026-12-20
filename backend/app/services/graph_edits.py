@@ -51,12 +51,13 @@ def _operation(graph, body):
     if action == "rename":
         if source not in nodes or not isinstance(target, str) or not target.strip():
             raise GraphEditError(422, "请选择节点和新名称")
-        if target in nodes:
+        target = target.strip()
+        renamed = source.partition(":")[0] + ":" + target if ":" in source else target
+        if renamed in nodes or target in nodes:
             raise GraphEditError(409, "名称冲突，请预览合并影响")
         item = nodes.pop(source)
         item["origin_id"] = item.get("origin_id", source)
         item["manual"] = True
-        renamed = source.partition(":")[0] + ":" + target if ":" in source else target
         item.update(id=renamed, name=target)
         nodes[renamed] = item
         for edge in edges.values():
@@ -412,6 +413,8 @@ class GraphEdits:
         if source in by_id:
             affected.add(source)
         if action == "rename":
+            if isinstance(target, str):
+                target = target.strip()
             match = next(
                 (
                     node for node in graph["nodes"]

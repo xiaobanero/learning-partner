@@ -120,6 +120,10 @@ def parse_rubric(raw):
     return cleaned
 
 
+def _judge_options():
+    return [{"key": "A", "text": "正确"}, {"key": "B", "text": "错误"}]
+
+
 def choose_options(raw, qtype):
     if qtype in ("blank", "short"):
         if raw not in (None, []):
@@ -144,7 +148,7 @@ def choose_options(raw, qtype):
             texts.append(value)
         if set(texts) != {"正确", "错误"}:
             raise QuizError(422, "选项内容不合法")
-        return [{"key": "A", "text": "正确"}, {"key": "B", "text": "错误"}]
+        return _judge_options()
     if len(raw) != CHOICE_COUNT:
         raise QuizError(422, "选项数量不正确")
     options = []
@@ -237,10 +241,53 @@ def parse_blank_synonyms(answer):
     return cleaned
 
 
-def _normalize_judge_options(options):
-    if options:
-        return [{"key": "A", "text": "正确"}, {"key": "B", "text": "错误"}]
-    return [{"key": "A", "text": "正确"}, {"key": "B", "text": "错误"}]
+def _option_key(value, options):
+    """Only convert generated answers when a key or the exact option is identifiable."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    value = unicodedata.normalize("NFKC", value).strip()
+    for option in options:
+        if value.upper() == option["key"]:
+            return option["key"]
+    matches = []
+    for option in options:
+        text = unicodedata.normalize("NFKC", option["text"]).strip()
+        label = rf"^{re.escape(option['key'])}\s*[.、:)]\s*"
+        if value == text or value == re.sub(label, "", text, flags=re.IGNORECASE):
+            matches.append(option["key"])
+    return matches[0] if len(matches) == 1 else None
+
+
+def _choice_answer(raw, options, multiple):
+    parts = raw if isinstance(raw, list) else [raw]
+    if multiple and isinstance(raw, str) and _option_key(raw, options) is None:
+        text = unicodedata.normalize("NFKC", raw).strip()
+        if re.fullmatch(r"[A-Da-d]{2,4}", text):
+            parts = list(text)
+        elif re.fullmatch(r"[A-Da-d](?:[\s,、;和与及]+[A-Da-d])+", text):
+            parts = re.split(r"[\s,、;和与及]+", text)
+        else:
+            parts = re.split(r"[,、;|\n]", text)
+    keys = [_option_key(part, options) for part in parts]
+    if not keys or None in keys or len(set(keys)) != len(keys):
+        raise QuizError(422, "答案无法唯一对应选项，请使用不重复的选项字母")
+    if multiple and len(keys) < 2:
+        raise QuizError(422, "多选题答案至少需要两个不同的正确选项")
+    if not multiple and len(keys) != 1:
+        raise QuizError(422, "单选题答案必须恰好对应一个选项")
+    return ",".join(sorted(keys))
+
+
+def _judge_answer(raw, options):
+    if isinstance(raw, bool):
+        return "正确" if raw else "错误"
+    if isinstance(raw, str) and raw.strip().upper() in {"A", "B"}:
+        item = options[0 if raw.strip().upper() == "A" else 1]
+        raw = item.get("text") if isinstance(item, dict) else item
+    value = truth_value(raw)
+    if value is None:
+        raise QuizError(422, "判断题答案只能是正确或错误")
+    return value
 
 
 def normalize_question(raw, qtype, allowed_sources, include_explanation):
@@ -258,51 +305,25 @@ def normalize_question(raw, qtype, allowed_sources, include_explanation):
     if len(stem) > 1000:
         raise QuizError(422, "题干过长")
     raw_options = raw.get("options")
+    if qtype == "judge" and raw_options in (None, []):
+        raw_options = ["正确", "错误"]
     options = choose_options(raw_options, qtype)
     raw_answer = raw.get("answer")
-    answer = None
-    if qtype == "single":
-        if not isinstance(raw_answer, str) or not raw_answer.strip():
-            raise QuizError(422, "答案不合法")
-        answer = raw_answer.strip().upper()
-        if answer not in {item["key"] for item in options}:
-            raise QuizError(422, "答案不合法")
-    elif qtype == "multiple":
-        keys = split_multi(raw_answer)
-        if not keys or len(keys) < 2:
-            raise QuizError(422, "答案不合法")
-        if any(key not in {item["key"] for item in options} for key in keys):
-            raise QuizError(422, "答案不合法")
-        answer = ",".join(keys)
+    if qtype in ("single", "multiple"):
+        answer = _choice_answer(raw_answer, options, qtype == "multiple")
     elif qtype == "judge":
-        if not isinstance(raw_answer, str) or not raw_answer.strip():
-            raise QuizError(422, "答案不合法")
-        value = truth_value(raw_answer)
-        if value is None:
-            if raw_answer.strip().upper() in {"A", "B"}:
-                original = next(
-                    (item for idx, item in enumerate(raw_options or []) if chr(65 + idx) == raw_answer.strip().upper()),
-                    None,
-                )
-                if isinstance(original, dict):
-                    value = truth_value(original.get("text"))
-                elif isinstance(original, str):
-                    value = truth_value(original)
-            if value is None:
-                raise QuizError(422, "答案不合法")
-        answer = value
-        options = _normalize_judge_options(options)
+        answer = _judge_answer(raw_answer, raw_options)
     elif qtype == "blank":
         if isinstance(raw_answer, (str, list)):
             synonyms = parse_blank_synonyms(raw_answer)
         else:
             synonyms = []
         if not synonyms:
-            raise QuizError(422, "答案不合法")
+            raise QuizError(422, "填空题答案应为非空文本或同义答案列表")
         answer = "|".join(synonyms)
     else:
         if not isinstance(raw_answer, str) or not raw_answer.strip():
-            raise QuizError(422, "答案不合法")
+            raise QuizError(422, "简答题需要非空参考答案")
         answer = raw_answer.strip()
     rubric = None
     if qtype == "short":
@@ -371,8 +392,8 @@ def check_explanation(explanation, qtype, options, answer):
                 if letters != [answer.upper()]:
                     raise QuizError(422, "解析与答案不一致")
             elif qtype == "multiple":
-                keys = split_multi(claimed)
-                if keys is None or set(keys) != set(split_multi(answer) or []):
+                keys = re.findall(r"[A-D]", claimed.upper())
+                if set(keys) != set(split_multi(answer) or []):
                     raise QuizError(422, "解析与答案不一致")
             else:
                 value = truth_value(claimed)
@@ -456,7 +477,7 @@ def snapshot_from_row(row):
 def options_for_present(snapshot):
     options = snapshot.get("options") or []
     if snapshot.get("type") == "judge":
-        return _normalize_judge_options(options)
+        return _judge_options()
     if snapshot.get("type") in ("blank", "short"):
         return []
     return [dict(item) for item in options]

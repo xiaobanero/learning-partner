@@ -155,7 +155,7 @@ def test_admin_full_export_is_credential_free_and_checksummed(client, local_data
     assert manifest["version"] == 1
     assert manifest["scope"] == "full"
     assert manifest["kb_ids"] == [kb["id"]]
-    assert manifest["schema_version"] == 19
+    assert manifest["schema_version"] == 20
     assert manifest["exported_at"].endswith("+08:00")
     assert "SECRET" not in "".join(archive.namelist())
     for forbidden in ("logs/", "backups/", ".secret", "app.db-wal", "app.db-shm"):
@@ -168,7 +168,7 @@ def test_admin_full_export_is_credential_free_and_checksummed(client, local_data
     clean.deserialize(archive.read("app.db"))
     assert clean.execute("SELECT count(*) FROM document WHERE id=?", (doc_id,)).fetchone()[0] == 1
     assert clean.execute("SELECT count(*) FROM note WHERE id=?", (note_id,)).fetchone()[0] == 1
-    assert clean.execute("PRAGMA user_version").fetchone()[0] == 19
+    assert clean.execute("PRAGMA user_version").fetchone()[0] == 20
     assert clean.execute("SELECT count(*) FROM auth_session").fetchone()[0] == 0
     assert clean.execute("SELECT count(*) FROM member_invite").fetchone()[0] == 0
     assert clean.execute("SELECT count(*) FROM password_reset").fetchone()[0] == 0

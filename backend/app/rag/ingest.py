@@ -34,7 +34,7 @@ async def rebuild_cached(service, generation, manifest):
             continue
         vectors = await embed_texts(view, [chunk.text for chunk in chunks], service.settings.transport)
         await write_index(
-            folder, item["id"], chunks, vectors, generation, view.embedding, service.settings.transport,
+            folder, item["id"], chunks, vectors, generation, service.settings.active.llm, service.settings.transport,
         )
 
 
@@ -80,10 +80,10 @@ async def run_task(service, task):
         return
     folder.mkdir(parents=True, exist_ok=True)
     recorded = []
-    view = service.embedding_view(generation)
+    llm = service.settings.active.llm
     for document, chunks, vectors in prepared:
         identities, status, warning = await write_index(
-            folder, document["id"], chunks, vectors, generation, view.embedding, service.settings.transport
+            folder, document["id"], chunks, vectors, generation, llm, service.settings.transport
         )
         if document.get("cleaning_warning") and not warning:
             warning = document["cleaning_warning"]

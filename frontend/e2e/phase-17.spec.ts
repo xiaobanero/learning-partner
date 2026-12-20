@@ -299,6 +299,8 @@ test('four exports download and exported JSON re-imports in order with save', as
   await page.setViewportSize({ width: 1440, height: 900 })
   await openSampleMap(page)
 
+  await page.getByRole('button', { name: '折叠分支' }).click()
+  await expect(page.getByRole('button', { name: '全部展开' })).toBeVisible()
   const pngPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出 PNG', exact: true }).click()
   const png = await pngPromise
@@ -312,6 +314,10 @@ test('four exports download and exported JSON re-imports in order with save', as
   if (!svgPath) throw new Error('SVG 下载不可读')
   const svgText = await import('node:fs/promises').then(fs => fs.readFile(svgPath, 'utf8'))
   expect(svgText).toContain('<svg')
+  expect(svgText).toContain('核心要点')
+  expect(svgText).toContain('这是一个非常长的节点标题')
+  expect(svgText).toContain('文字替代')
+  await page.getByRole('button', { name: '全部展开' }).click()
 
   const jsonPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出 JSON', exact: true }).click()

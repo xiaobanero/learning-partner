@@ -185,9 +185,9 @@ body {
 /* 明暗切换过渡，尊重减少动态效果偏好。 */
 @media (prefers-reduced-motion: no-preference) {
   body,
-  header,
-  aside,
-  main,
+  .shell > header,
+  .shell > aside,
+  .shell > main,
   button,
   a,
   input,

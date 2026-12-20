@@ -12,12 +12,14 @@ import httpx
 from app.agents.quiz import QuizError, options_for_present
 from app.core.timezone import timestamp, wechat_time
 from app.rag import qa as pipeline
+from app.rag.parsers import ParseError
 from app.rag.prompts.answer import COMMON_NOTICE, prefix
 from app.rag.search import SearchError, run_search
 from app.services.access import AccessDenied
 from app.services.auth import Actor
 from app.services.libraries import LibraryError
 from app.wechat import store
+from app.wechat.media import receive_file
 from app.wechat.segmentation import StreamSegmenter, split_delivery, split_numbered
 
 TYPE_ALIASES = {
@@ -37,6 +39,7 @@ HELP_TEXT = """可用指令：
 #题 5 单选 难度3 — 生成题目，回复「答案」查看答案
 #规划 — 查看今日任务摘要
 #库 名称 — 选择默认知识库并新建会话
+直接发送文件 — 管理员存到共享库，成员仅存个人资料
 #记录 — 查看最近 10 条会话
 #记录 N — 查看第 N 条会话的问答摘要
 #导出 / #导出 N — 导出会话 Markdown 文本
@@ -153,7 +156,7 @@ class WeChatDispatcher:
     async def rows(self, sql, args=()):
         return await self.state.notes._rows(sql, args)
 
-    async def handle(self, user_id, text, context_token, message_id, channel):
+    async def handle(self, user_id, text, context_token, message_id, channel, *, files=None):
         lock = self.locks.get(user_id)
         if lock is None:
             lock = asyncio.Lock()
@@ -162,7 +165,7 @@ class WeChatDispatcher:
             try:
                 await self._handle(
                     user_id, str(text or "").strip(), context_token,
-                    message_id, channel,
+                    message_id, channel, files,
                 )
             except ChannelAccessStopped:
                 pass
@@ -174,7 +177,7 @@ class WeChatDispatcher:
                     user_id=user_id, kind="error",
                 )
 
-    async def _handle(self, user_id, text, context_token, message_id, channel):
+    async def _handle(self, user_id, text, context_token, message_id, channel, files=None):
         binding = await store.read_allow(self.state, user_id)
         if not binding or not binding.get("enabled"):
             await self._reject(channel, user_id, context_token, message_id)
@@ -184,6 +187,9 @@ class WeChatDispatcher:
             await self._reject(channel, user_id, context_token, message_id)
             return
         await store.touch_allow(self.state, user_id)
+        if files:
+            await self._files(actor, binding, files, user_id, context_token, message_id, channel)
+            return
         if text == "答案":
             pending = await self._pop_pending(user_id)
             if pending is not None:
@@ -198,6 +204,49 @@ class WeChatDispatcher:
             await self._quick_qa(
                 actor, binding, user_id, text, context_token, message_id, channel
             )
+
+    async def _files(self, actor, binding, files, user_id, token, mid, channel):
+        config = await store.get_config(self.state)
+        library, revoked = await self._current_library(actor, binding, config)
+        selected = binding.get("default_kb_id") or config.get("default_kb_id")
+        if not library or (selected and selected != library["id"]):
+            return await self._send_single(
+                channel, actor.id, None, user_id, token, mid,
+                REVOKED_LIBRARY_REPLY if selected or revoked else NO_LIBRARY_REPLY,
+            )
+        if not selected and len(await self._authorized_libraries(actor)) > 1:
+            return await self._send_single(
+                channel, actor.id, None, user_id, token, mid,
+                "请先发送 #库 名称 选择接收文件的知识库，再重新发送文件。",
+            )
+        kb_id = library["id"]
+        limit = self.state.settings.active.system.upload_limit_mb * 1024 * 1024
+        for index, item in enumerate(files, 1):
+            await self._assert_binding(actor.id, user_id, kb_id)
+            try:
+                upload = await receive_file(item, limit, channel.transport)
+                current = await self._assert_binding(actor.id, user_id, kb_id)
+                shared = current.role == "admin"
+                message, docs = await self.state.documents.add_uploads(
+                    current, kb_id, [upload], visibility="shared" if shared else "personal",
+                )
+                doc = docs[0]
+                scope = "共享资料" if shared else "个人资料"
+                result = "已接收，正在建立索引" if message == "ok" else message
+                if doc["status"] == "failed":
+                    result = "入库失败，请在网页查看详情"
+                reply = f"「{library['name']}」{scope} · {doc['title']}：{result}"
+            except ChannelAccessStopped:
+                raise
+            except ParseError as exc:
+                reply = "文件未入库：" + exc.message
+            except Exception:  # noqa: BLE001 - don't expose signed media URLs or keys
+                reply = "文件接收失败，请重新发送原文件或在网页上传。"
+            await self._assert_binding(actor.id, user_id, kb_id)
+            if await channel.send_message(
+                user_id, token, reply, message_id=mid, seq=index, total=len(files),
+            ) == "expired":
+                break
 
     async def _reject(self, channel, user_id, context_token, message_id):
         text = UNAUTHORIZED_TEMPLATE.format(user_id=user_id)

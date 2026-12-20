@@ -3,6 +3,7 @@ import hashlib
 import json
 import time
 from collections import Counter
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
@@ -52,6 +53,9 @@ class QA:
 
     async def calibrate(self, body):
         samples = body.get('samples')
+        if body.get('use_builtin') is True:
+            path = Path(__file__).resolve().parents[1] / 'rag' / 'relevance.json'
+            samples = json.loads(path.read_text(encoding='utf-8'))['samples']
         kind = body.get('kind','vector')
         if kind not in ('vector','rerank') or not isinstance(samples,list) or len(samples)<6:
             raise NoteError(422,'至少提供六个按问题分开的拟合与验证样本')
@@ -62,13 +66,31 @@ class QA:
         hold = [s for s in samples if s['split']=='holdout']
         if len(fit)<3 or len(hold)<3 or {s['query'] for s in fit}&{s['query'] for s in hold}:
             raise NoteError(422,'拟合集与留出集各至少三个样本，问题不能重合')
+        if any({s['label'] for s in group} != {0, 1} for group in (fit, hold)):
+            raise NoteError(422, '拟合集与留出集都需要相关和不相关样本')
         snapshot = self.state.settings.active
+        semantics = body.get('semantics','probability')
+        if semantics not in ('probability','logits'):
+            raise NoteError(422,'请明确供应商评分语义')
+        if kind == 'vector' and not (snapshot.embedding.api_key and snapshot.embedding.dimension):
+            raise NoteError(409, '请先测试并保存嵌入模型')
+        try:
+            return await self._score_samples(snapshot, kind, samples, semantics)
+        except (httpx.HTTPError, RuntimeError, ValueError, TypeError, KeyError, IndexError, OverflowError):
+            raise NoteError(503, '校准未完成，请检查模型连接、向量维度和评分格式后重试') from None
+
+    async def _score_samples(self, snapshot, kind, samples, semantics):
         scored = []
         for sample in samples:
             if kind=='vector':
                 vectors = await embed_texts(snapshot,[sample['query'],sample['text']],self.state.settings.transport)
                 a,b = map(np.asarray,vectors)
-                raw = float(np.dot(a,b)/(np.linalg.norm(a)*np.linalg.norm(b)))
+                norm = np.linalg.norm(a) * np.linalg.norm(b)
+                if not np.isfinite(norm) or norm == 0:
+                    raise ValueError('向量无效')
+                raw = float(np.dot(a,b)/norm)
+                if not np.isfinite(raw):
+                    raise ValueError('相似度无效')
             else:
                 model = snapshot.rerank
                 if not model.api_key:
@@ -77,11 +99,10 @@ class QA:
                     response = await client.post(model.base_url+'/rerank',headers={'Authorization':'Bearer '+model.api_key.get_secret_value()},json={'model':model.model,'query':sample['query'],'documents':[sample['text']],'top_n':1})
                     response.raise_for_status()
                     raw = response.json()['results'][0]['relevance_score']
+                if normalize_score(raw, semantics) is None:
+                    raise NoteError(422, '重排模型返回的分数与所选评分格式不符')
             scored.append({**sample,'raw':raw})
         fingerprint = list(snapshot.embedding.fingerprint()) if kind=='vector' else [snapshot.rerank.base_url,snapshot.rerank.model]
-        semantics = body.get('semantics','probability')
-        if semantics not in ('probability','logits'):
-            raise NoteError(422,'请明确供应商评分语义')
         result = {'kind':kind,'fingerprint':fingerprint,'validated':True,'semantics':semantics,'mapping':fit_mapping([(s['raw'],s['label']) for s in scored if s['split']=='fit']) if kind=='vector' else [],'version':hashlib.sha256(json.dumps(samples,ensure_ascii=False,sort_keys=True).encode()).hexdigest(),'created_at':timestamp(),'sample_count':len(samples),'threshold':snapshot.retrieval.threshold,'errors':[]}
         for sample in scored:
             if sample['split']!='holdout':

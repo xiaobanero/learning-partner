@@ -96,7 +96,7 @@ def test_fresh_schema_has_folder_and_tag_tables(local_data, static):
     with TestClient(create_app(static)):
         pass
     with closing(sqlite3.connect(local_data / "app.db")) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (19,)
+        assert db.execute("PRAGMA user_version").fetchone() == (20,)
         folder_columns = {row[1] for row in db.execute("PRAGMA table_info(folder)")}
         tag_columns = {row[1] for row in db.execute("PRAGMA table_info(document_tag)")}
         document_columns = {row[1] for row in db.execute("PRAGMA table_info(document)")}

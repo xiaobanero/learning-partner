@@ -97,7 +97,7 @@ def test_schema_sixteen_migrates_to_paths_without_recreating_tables(local_data):
             await database.close()
 
     version, tables, path_columns, task_columns, wrong, question = asyncio.run(migrated())
-    assert version == 19
+    assert version == 20
     assert {"learning_path", "path_stage", "path_task", "path_checkin"} <= tables
     assert {
         "id", "kb_id", "kb_ids", "goal", "level", "owner_id", "daily_minutes",

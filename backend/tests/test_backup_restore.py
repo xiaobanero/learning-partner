@@ -337,7 +337,7 @@ def test_schema_seventeen_migrates_to_eighteen_without_losing_data(local_data):
             await database.close()
 
     version, kb, tables = asyncio.run(open_and_check())
-    assert version == 19
+    assert version == 20
     assert kb == [("旧库",)]
     assert {
         "backup_job", "restore_job", "restore_kb_map", "restore_account_map", "restore_state",

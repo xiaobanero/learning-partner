@@ -41,7 +41,8 @@ test('two members keep separate libraries through revoke and restore', async ({ 
   await admin.getByLabel('用户名').fill('admin')
   await admin.getByLabel('口令').fill('e2e-admin-pass')
   await admin.getByRole('button', { name: '登录' }).click()
-  await expect(admin).toHaveURL(/\/onboarding$/)
+  await expect(admin.getByRole('heading', { level: 1 })).toHaveText('工作台')
+  await expect(admin.getByRole('button', { name: '首启向导' })).toBeVisible()
   await fits(admin, 1440)
 
   const authHeaders = await headers(admin)

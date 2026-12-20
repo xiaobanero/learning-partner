@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>学习搭子 · 手动验收</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#203449;font:16px/1.75 system-ui,"Microsoft YaHei",sans-serif}
+main,header,nav>div{max-width:990px;margin:auto;padding:0 22px}header{padding-top:28px;padding-bottom:22px}header p{margin:2px 0 10px}h1{font-size:28px;line-height:1.25;margin:6px 0 12px}h2{margin:34px 0 14px;font-size:21px;scroll-margin-top:125px}a{color:#086358;text-underline-offset:3px}
+nav{position:sticky;top:0;background:#183b47;color:white;z-index:2}nav>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}nav strong{margin-right:auto;font-size:15px}progress{width:100%;height:7px;accent-color:#3abfa0}
+select,input,button{font:inherit;font-size:14px;line-height:1.5;background:white;color:#193748;border:1px solid #b7c8cf;border-radius:6px;padding:7px}button,select{cursor:pointer}button:hover{background:#dcf4ef}input{display:block;margin-top:8px;width:100%}article{display:grid;grid-template-columns:47px minmax(0,1fr) 95px;gap:12px;align-items:start;background:white;padding:18px;margin:10px 0;border-left:5px solid #b8c7d1;border-radius:9px;break-inside:avoid}article b{color:#046252;font-variant-numeric:tabular-nums}article[data-state="1"]{border-color:#138268}article[data-state="2"]{border-color:#bc3730}article[data-state="3"]{border-color:#b97a14}article[hidden]{display:none}pre{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #d2dfe4;padding:16px;background:#e6eef3;border-radius:8px;font-size:14px}main{padding-bottom:80px}small{color:#496475}#warn{color:#a0291e}
+@media(max-width:650px){main,header,nav>div{padding-inline:12px}nav strong{width:100%}article{grid-template-columns:1fr 95px;gap:9px;padding:12px}article div{grid-column:span 2;grid-row:2}h1{font-size:23px}}
+@media print{body{background:white;font-size:11pt}nav{position:static;color:black;background:white}nav select,button,progress,#warn{display:none}article{padding:6px}input:placeholder-shown{display:none}h2{break-after:avoid}article[hidden]{display:grid}}
+</style></head><body>
+<header><small>学习搭子　/　全流程验收</small><h1>手动验收与测试清单</h1><p>选择每一项的结果，进度保存在当前浏览器。可下载全部结果和备注，换电脑或清除浏览器数据前请先下载。</p>
+<label>本轮记录<input id="meta" placeholder="填写日期、版本、环境与测试人" maxlength="240"></label><span id="warn" role="alert"></span></header>
+<nav><div><strong aria-live="polite" id="count"></strong>
+<select id="filter" aria-label="筛选结果"><option>全部</option><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select>
+<button id="download">下载记录</button><button id="print">打印</button><button id="reset">新一轮</button>
+<progress id="bar" aria-label="登记进度"></progress></div></nav>
+<main><p>先跑 A 组，确认从资料到学习记录能连续使用。再用同一组资料跑 B–D，最后在隔离环境跑 E–H。括号中的 F 编号对应项目需求。自动测试结果另见 <a target="_blank" rel="noopener" href="acceptance.md">复核记录</a>。</p><p>每项只在看到预期结果后勾选。没有相应账号、模型、数据或域名时记为「受阻」。出现越权、密钥泄露、数据丢失、无法恢复或主流程中断时，停止发布，保留脱敏证据。记录测试日期、版本、浏览器、环境、角色和库名。不要把口令、邀请链接、二维码或真实文档放入报告。</p><h2>开始前 · 建立独立环境</h2><p>在项目根目录新开 PowerShell 窗口。以下命令为本机验收实例创建独立目录并使用 18816 端口。需要已安装项目依赖及已构建前端。第一次安装按 <a target="_blank" rel="noopener" href="runbook.md">运行手册</a> 准备 Python 3.12、Node 20 及依赖。更新代码后先用 npm.cmd --prefix frontend run build 重新构建，启动脚本只在静态首页缺失时构建。</p><pre><code>$env:APP_DATA_DIR = Join-Path $env:LOCALAPPDATA ("StudyBuddy-Check-" + [guid]::NewGuid().ToString("N"))
+$env:ACCESS_MODE = "local"
+$env:PYTHONPATH = "$PWD\backend"
+Write-Output $env:APP_DATA_DIR
+.\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 18816 --no-access-log
+</code></pre><p>保存输出的目录路径。打开 <a target="_blank" rel="noopener" href="http://127.0.0.1:18816/">验收首页</a>。Ctrl+C 停止，重启时在同一窗口只重跑最后一行，重复第一行会换到新目录。正式库和测试库不得共用目录。本机模式默认管理员，E 组另用 HTTPS 测试站。真实模型、联网、性能测试会向服务商发送合成数据并可能计费。</p><p>解压<a target="_blank" rel="noopener" href="manual-samples.zip">验收样例包</a>，按目录分步上传，勿整包导入。01 和 02 分别用于甲、乙库。03 包含多格式资料，自测可选「星桥课程.md」。04 是同名新版，留到 C04。05 是异常文件，留到 B02。网页测试另选一条允许抓取的公开静态页面。以下为核心样例原文。</p><pre><code>晨星.md
+# 晨星资料库
+晨星资料库由青松小组维护，每天凌晨两点执行备份，备份文件保留十四天。核验码 MS1407。
+## 恢复演练
+青松小组每周五从独立副本恢复晨星资料库，先检查文件总数，再抽查文档内容。
+
+银杏.txt
+银杏阅览室位于二楼，每逢周一闭馆维护。管理员为黄老师。核验码 YX2208。
+
+第二版同名文件 晨星.md
+# 晨星资料库
+晨星资料库由青松小组维护，每天凌晨两点执行备份，保留二十一天。核验码 MS2107。
+
+乙库专用 海棠.txt
+海棠研究室每周三开组会，核验码 HT3509。
+</code></pre><h2>A · 先跑一遍完整学习流程</h2><article id="A01"><b>A01</b><div><label for="sA01">首次打开首页显示工作台，刷新仍停留在工作台。管理员点击「首启向导」才进入配置，点击「返回工作台」可直接退出。系统设置中也能重新打开向导。成员首页不显示该按钮。（F-21）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="A01 备注"></div><select id="sA01" aria-label="A01 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="A02"><b>A02</b><div><label for="sA02">已有配置且自检通过时，向导显示模型名称，无需重填密钥，能直接进入建库。首次配置可在系统设置分别测试并保存对话、嵌入模型。刷新后名称与维度正确，密钥脱敏。按需配置重排和联网。不要将不同服务商的密钥混用。（F-06）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="A02 备注"></div><select id="sA02" aria-label="A02 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="A03"><b>A03</b><div><label for="sA03">在「系统设置 → 检索」确认阈值为 0.30，关闭仅向量模式，保存后点「校准向量评分」。配置了重排时按供应商分数格式另点「校准重排评分」。刷新仍显示已验证。若两种评分都未验证，记录提示并先排查，不能把常识回答算作库命中。（F-05、06）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="A03 备注"></div><select id="sA03" aria-label="A03 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="A04"><b>A04</b><div><label for="sA04">在向导或知识库页建立「验收甲」「验收乙」。甲库放晨星和银杏，乙库放海棠。等待任务结束，三份应已索引，切换库统计独立。「部分就绪」可继续试搜索，需记录原因并在图谱验收前修复。（F-01、02）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="A04 备注"></div><select id="sA04" aria-label="A04 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="A05"><b>A05</b><div><label for="sA05">选甲库搜索「晨星资料库备份」，检查高亮、标题、片段和原文定位。再按文件类型和日期过滤，刷新后从「搜索历史」点选，核对范围与筛选条件，确认重复搜索只保留最近一次，删除后刷新不再出现。切到乙库，结果里没有晨星。返回甲库，从结果点「围绕此资料提问」，问答页应带入晨星资料。（F-04）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="A05 备注"></div><select id="sA05" aria-label="A05 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="A06"><b>A06</b><div><label for="sA06">问「晨星资料库备份保留多少天？」应逐段显示，答案为十四天，来源指向晨星。点击引用能回到包含十四天的片段。刷新、重开该会话、导出后问题与来源仍在。（F-05）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="A06 备注"></div><select id="sA06" aria-label="A06 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="A07"><b>A07</b><div><label for="sA07">打开晨星原文，选中恢复演练句子，依次试复制、提问、深度讲解、存笔记。新建笔记「验收笔记」并写入独有词「云帆465」，等自动保存，刷新后手动入库，再搜索该词应能定位笔记。（F-03、12、19）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="A07 备注"></div><select id="sA07" aria-label="A07 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="A08"><b>A08</b><div><label for="sA08">用教材生成小测，故意答错一道客观题。交卷后核对解析、分数、错题本和来源，打开错题重练。临时用示例题可以检查作答流程，模型出题另在 D 组验证。（F-10、11）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="A08 备注"></div><select id="sA08" aria-label="A08 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="A09"><b>A09</b><div><label for="sA09">以教材生成学习路径，找到阅读、练习、复习任务。打开任务、打卡，返回工作台核对进度和今日任务。切库、刷新后记录归属正确。（F-14、17）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="A09 备注"></div><select id="sA09" aria-label="A09 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="A10"><b>A10</b><div><label for="sA10">停止并用相同目录重启，复查 A06 会话、A07 笔记、A08 成绩、A09 打卡和原文下载。重新搜索能命中，无需重复上传。（F-07）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="A10 备注"></div><select id="sA10" aria-label="A10 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<h2>B · 检索、问答与故障恢复</h2><article id="B01"><b>B01</b><div><label for="sB01">用同一批次导入文字 PDF、MD、DOCX、TXT、表格、幻灯片，另加公开网页。抽查页码、标题、表头、备注、网页正文与引用。扫描 PDF 显示无文本层或 OCR 提示，错误不阻塞同批成功项。（F-02）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="B01 备注"></div><select id="sB01" aria-label="B01 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="B02"><b>B02</b><div><label for="sB02">再传相同内容、空文件、损坏文件和不可访问的网页。重复不增量，失败项显示原因。修正后重试或重新上传，任务能结束，统计不重复。（F-02）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="B02 备注"></div><select id="sB02" aria-label="B02 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="B03"><b>B03</b><div><label for="sB03">试空查询、无意义词、跨库、按类型及按目录标签搜索。核对空态和取消筛选。离线时有错误提示，恢复连接后可重试。语义相近结果须检查实际来源，不能只看标题。（F-04）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="B03 备注"></div><select id="sB03" aria-label="B03 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="B04"><b>B04</b><div><label for="sB04">新建三次会话，先重复 A06，再开联网问库外问题，最后关闭联网问另一库外问题。核对下面三种前缀，Q 替换为原始问题。联网有可打开的出处，常识回答末尾有提示。若库内分数过高，改用空库测试后两项。测完恢复设置。（F-05）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="B04 备注"></div><select id="sB04" aria-label="B04 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="B05"><b>B05</b><div><label for="sB05">长回答中点停止，已生成内容保留；刷新后重试，断网时错误明确。摘录到已有笔记并核对原文。用两次会话确认上下文不会串到另一会话。（F-03、05）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="B05 备注"></div><select id="sB05" aria-label="B05 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="B06"><b>B06</b><div><label for="sB06">修改阈值不保存时不能直接校准，保存后旧验证失效。试无效阈值、重叠长度大于切块长度，均不能保存。恢复 0.30 并重新校准。错误密钥测试失败后原配置仍可用，导出的设置不含密钥。（F-06）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="B06 备注"></div><select id="sB06" aria-label="B06 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="B07"><b>B07</b><div><label for="sB07">在测试库单独切换向量维度或模型，核对重建提示、失败重试、重建后搜索与重新校准。新建仅向量库时允许部分就绪，不应生成图谱。恢复原设置。（F-01、06、08）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="B07 备注"></div><select id="sB07" aria-label="B07 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<pre><code>根据关键字Q, 检索到如下内容:
+在知识库中没有找到关于Q的相关内容, 以下是联网查询结果:
+在知识库中没有找到关于Q的相关内容, 以下是自我常识补充:
+以上内容来自模型通用知识，请自行核实
+</code></pre><h2>C · 阅读、资料管理与版本</h2><article id="C01"><b>C01</b><div><label for="sC01">桌面阅读页检查默认 55/45 分栏、键盘调整、收藏、原件下载、页码定位。手机切换阅读与操作区，返回后位置和选区操作可用。Ctrl+K 按标题、片段和页面搜索，方向键选择、回车打开、Esc 关闭并恢复焦点。（F-19、20）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="C01 备注"></div><select id="sC01" aria-label="C01 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="C02"><b>C02</b><div><label for="sC02">笔记试编辑、分栏、预览、粘贴图片、导出。两个标签页编辑同一笔记，后保存者收到冲突提示，能保留草稿或重新加载，不能静默覆盖。（F-03）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="C02 备注"></div><select id="sC02" aria-label="C02 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="C03"><b>C03</b><div><label for="sC03">建父子目录，勾选银杏，点「移动文档」移到子目录，再点「打标签」加两个标签。用父目录与两个标签过滤，确认子目录结果、搜索和问答沿用范围。拖动文件夹到另一目录后刷新复核；把父目录移进子目录或移到第六层应被拒绝。（F-24）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="C03 备注"></div><select id="sC03" aria-label="C03 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="C04"><b>C04</b><div><label for="sC04">现在将第二版晨星.md 上传到原位置。版本组显示 v1/v2，默认只返回新版 MS2107；查看旧引用仍可追溯历史。切回 v1，搜索返回 MS1407。切换前清除 C03 筛选。（F-25）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="C04 备注"></div><select id="sC04" aria-label="C04 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="C05"><b>C05</b><div><label for="sC05">删除银杏，立即用核验码搜索，确认无该来源。回收站还原再检索。用临时副本测试彻底删除，刷新后旧链接不可读。另建空库试改名、取消删除和确认删除。（F-01、23）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="C05 备注"></div><select id="sC05" aria-label="C05 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<h2>D · 讲解、图谱、导图、自测与路径</h2><article id="D01"><b>D01</b><div><label for="sD01">用同一份文档试整篇、片段、选区及不同难度的讲解。核对「一句话概括、逐段拆解、类比与例子、易错点与常见误解、延伸追问」五个分区。逐段拆解的每个重点应有独立小框，原文要点和通俗解释分行显示。例子和易错点逐条分框，追问只出现一组。切换到手机宽度检查无需横向滚动，再保存成笔记，从追问进入正确资料的问答。打开「讲解历史」，回看整篇、片段、选区，刷新后仍显示原讲解且没有重新生成。删除一条，核对已存笔记仍在。（F-12）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="D01 备注"></div><select id="sD01" aria-label="D01 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="D02"><b>D02</b><div><label for="sD02">图谱按词、类型、度数、来源筛选，点节点和边核对原文。将节点改成已有名称，检查提示冲突且两个节点仍在。管理员改名、加边、改权重，连续撤销三次再重做三次。重新抽取后有效改名保留，导出含证据。（F-08）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="D02 备注"></div><select id="sD02" aria-label="D02 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="D03"><b>D03</b><div><label for="sD03">从一份和多份文档分别生成左右树形导图，另选有长句的资料生成，检查超过 20 字的要点能完整换行且不重叠。从大纲定位节点并核对原文。折叠分支，再缩放画布。修改可编辑节点，保存再打开。导出 PNG、SVG、Markdown、JSON，打开图片检查已折叠的分支也完整导出，重新导入 JSON 核对长句和层级。（F-09）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="D03 备注"></div><select id="sD03" aria-label="D03 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="D04"><b>D04</b><div><label for="sD04">用可丢弃的 Markdown 副本试节点改名。先不勾回写，原文不动；再勾选回写并确认，标题变化，文档提示待重新入库，重新入库后可检索新标题。（F-09）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="D04 备注"></div><select id="sD04" aria-label="D04 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="D05"><b>D05</b><div><label for="sD05">用内容足够的教材组 15 题，含单选、多选、判断、填空及简答。先用新题验证能成功组卷，交卷前记录预期对错。交卷后核对单选答案唯一、多选至少有两个正确选项、判断题的对错与解析一致。人工复算总分、简答判分理由及可用的复核操作。模拟批改失败，检查待评题不计入错题，并可重试或跳过判分。导出试卷并打开检查。（F-10）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="D05 备注"></div><select id="sD05" aria-label="D05 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="D06"><b>D06</b><div><label for="sD06">在个人题库筛选、编辑、导出并回导测试题。核对错题自动入册、重练答错后连对计数重置，默认连续答对两次转为掌握。复查统计、掌握筛选与移除。（F-11）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="D06 备注"></div><select id="sD06" aria-label="D06 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="D07"><b>D07</b><div><label for="sD07">管理员在技能页预览并试运行。用内置 quiz 的格式准备带明显提示语的测试 SKILL.md 压缩包，导入后检查「导入覆盖」、实际出题使用的版本和输出。停用覆盖后应恢复内置版本。无效包拒绝，原版本可用。（F-13）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="D07 备注"></div><select id="sD07" aria-label="D07 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="D08"><b>D08</b><div><label for="sD08">路径中试延期、重排、完成和导出，检查今天与未来任务的归属。工作台统计随打卡、入库和复习变化。日期跨天时按设置时区核对。（F-14、17）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="D08 备注"></div><select id="sD08" aria-label="D08 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="D09"><b>D09</b><div><label for="sD09">新建另一独立演示环境导入示例库。按运行手册在同一演示目录执行两次 seed，确认 3 文档、20 题和 1 条路径，重复执行无重复数据。删除示例库不影响其他库。（F-21）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="D09 备注"></div><select id="sD09" aria-label="D09 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<h2>E · 公网邀请、隐私与撤权</h2><p>使用有真实证书的测试域名，按 <a target="_blank" rel="noopener" href="release-checklist.md">发布清单</a> 在独立卷初始化管理员。三个不同浏览器配置文件分别登录管理员、甲成员、乙成员，另开未登录窗口。不要把本机管理员端口暴露在公网。</p><article id="E01"><b>E01</b><div><label for="sE01">外网用 HTTP 自动转到 HTTPS，证书正常，后端端口不可直连。未登录只能访问公开入口，不能读取原文或接口数据。在专用测试账号验证 5 分钟内连续 5 次密码失败触发限速，检查重置、退出和旧会话失效。（F-07、22）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="E01 备注"></div><select id="sE01" aria-label="E01 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="E02"><b>E02</b><div><label for="sE02">给两人发测试邀请并设置密码，重复使用、取消及过期的邀请不能激活账号。未授权成员看不到库；仅授权甲成员甲库、乙成员乙库，导航和工作台随授权变化。（F-22）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="E02 备注"></div><select id="sE02" aria-label="E02 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="E03"><b>E03</b><div><label for="sE03">用甲成员打开乙库原文、图片附件及导出旧链接；搜索 HT3509，检查问答、图谱、导图、命令面板、试卷和路径。均不返回乙库内容、标题、统计或其他元数据。成员不能改共享设置、管理成员或编辑共享图谱。（F-22）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="E03 备注"></div><select id="sE03" aria-label="E03 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="E04"><b>E04</b><div><label for="sE04">临时让两人都能访问甲库。各自创建同名笔记、会话、练习、路径并用不同标记区分。成员互不可见。管理员能从成员页核查个人记录，日常搜索不混入成员私人内容。（F-03、22）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="E04 备注"></div><select id="sE04" aria-label="E04 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="E05"><b>E05</b><div><label for="sE05">让甲成员同时有两库访问权。在甲库生成长回答并下载大附件，确认 HTTPS 下分段到达。中途撤销甲库权限，后续生成与下载受限、旧页刷新不可读、相关记录隐藏；乙库仍可用。重新授权后本人记录恢复。（F-05、19、22）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="E05 备注"></div><select id="sE05" aria-label="E05 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="E06"><b>E06</b><div><label for="sE06">完成 F 组绑定后停用甲成员。已有页面、旧会话、微信绑定失效。恢复账号后按实际授权重新登录，复核不能沿用已失效的凭证。（F-15、22）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="E06 备注"></div><select id="sE06" aria-label="E06 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<h2>F · 真实微信与跨端记录</h2><article id="F01"><b>F01</b><div><label for="sF01">获准测试账号在微信助手扫码，核对连接状态和脱敏日志。配置白名单，绑定甲成员和默认库。从手机私聊发送带独有词的 TXT 原文件。核对回执中的库名与可见范围，索引完成后用 #搜 查独有词。管理员存共享资料，成员存个人资料。重发应提示重复。非白名单发送无入库记录且不触发模型。（F-15）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="F01 备注"></div><select id="sF01" aria-label="F01 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="F02"><b>F02</b><div><label for="sF02">私聊发送 A06 的问题，记录发送、首条可见回复和最后一段时间。首条小于 2 秒，完整回答按段到达，顺序正确、不重复。检查网页微信渠道能查看本人记录。（F-15）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="F02 备注"></div><select id="sF02" aria-label="F02 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="F03"><b>F03</b><div><label for="sF03">依次试 #帮助、#库、#搜、#题、答案、#规划、#记录、#导出。核对库范围、答案揭示和历史归属。撤权后继续提问、导出、接收余下分段均受限，恢复授权后本人历史可读。（F-15、22）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="F03 备注"></div><select id="sF03" aria-label="F03 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="F04"><b>F04</b><div><label for="sF04">在测试通道短时离线再恢复，检查去重。会话过期或出现 -14 时提示重新扫码。停用绑定或账号后不得再调用模型，网页其他用户不受影响。未实际观察到过期则单独记录受阻。（F-15）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="F04 备注"></div><select id="sF04" aria-label="F04 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<h2>G · 部署、备份与恢复</h2><p>以下操作只用隔离实例。另建全新目标目录，不在唯一副本上测试覆盖、清空或恢复。跨环境迁移前记录各类数量、两个核验码、一个带图笔记、一份错题和一条有进度的路径。</p><article id="G01"><b>G01</b><div><label for="sG01">按运行手册启动空卷 Compose，检查仅回环端口、容器 healthy、浏览器打开工作台，点击按钮可进入向导。写入测试内容后重建容器并沿用该卷，原文、设置、搜索和记录仍可用。（F-07）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="G01 备注"></div><select id="sG01" aria-label="G01 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="G02"><b>G02</b><div><label for="sG02">管理员从「系统设置 → 数据」导出全量包和单库包。核对清单、原件、索引及记录范围，单库包不混入乙库。检查不含 .secret、明文密钥、登录令牌、微信凭证或嵌套备份。（F-16）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="G02 备注"></div><select id="sG02" aria-label="G02 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="G03"><b>G03</b><div><label for="sG03">在空目标环境预检并导入全量包，等待 verified。重新配模型并校准。核对导入账号归属、未授权库默认不可见、按库重新授权，微信绑定默认停用。逐项对照源端记录与搜索证据，不能仅核对数量。（F-16、22）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="G03 备注"></div><select id="sG03" aria-label="G03 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="G04"><b>G04</b><div><label for="sG04">用测试副本检查同名库跳过、新建、覆盖确认和损坏包预检失败。维度变更按提示重建。失败不能损坏现有库。覆盖前的副本可定位，严禁回滚到正式数据目录。（F-16）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="G04 备注"></div><select id="sG04" aria-label="G04 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="G05"><b>G05</b><div><label for="sG05">设置近期备份时间、时区和保留数，先立即备份，再等计划实际触发。超过保留数时只清理最旧计划包。用不可写的测试目录模拟失败，能看到失败提示并可恢复设置。（F-18）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="G05 备注"></div><select id="sG05" aria-label="G05 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="G06"><b>G06</b><div><label for="sG06">在隔离副本新增一条「备份后」笔记。试错误确认词，再输入 RESTORE 恢复计划包。核对有恢复前副本，原记录恢复，「备份后」笔记与快照时间一致。重启后复查授权、搜索、原件与附件。（F-18）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="G06 备注"></div><select id="sG06" aria-label="G06 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<h2>H · 界面与性能</h2><article id="H01"><b>H01</b><div><label for="sH01">在 1440、1280、768、390 像素宽度检查登录、引导、导航、设置、入库、搜索、阅读、图谱、导图、自测和问答。长标题不遮按钮，表格内部滚动，窄屏可关闭菜单、弹窗和选区工具。（F-19、26）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="H01 备注"></div><select id="sH01" aria-label="H01 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="H02"><b>H02</b><div><label for="sH02">切换系统、亮、暗主题并刷新。图表、编辑器同步变色。键盘全程可见焦点，正文对比度至少 4.5:1。系统开启减少动态效果后动画减少。检查空白、加载、禁用、失败和重试状态。（F-20、26）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="H02 备注"></div><select id="sH02" aria-label="H02 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<article id="H03"><b>H03</b><div><label for="sH03">在独立性能实例用真实模型测量本机首屏小于 2 秒、单库一万块搜索 P95 小于 500 毫秒、问答首字小于 2 秒。记录硬件、模型、网络、样本数、失败率、首个前缀和正文时间。微信首条按 F02 单列。另试 4 路问答和 2 路入库并发，检查额外请求有排队或繁忙提示。中断入库后重启，核对续跑、失败重试与索引完整性。演示模型和小样本不能签收性能。（F-04、05、15）</label><input type="text" maxlength="500" placeholder="可选，记录现象或脱敏证据位置" aria-label="H03 备注"></div><select id="sH03" aria-label="H03 结果"><option>未测</option><option>通过</option><option>失败</option><option>受阻</option></select></article>
+<p>以下性能命令会创建测试数据并消耗模型额度。仅在确认 18816 为专用性能实例且已配置真实模型后，在第二个项目根目录终端逐条运行。上一条失败先排查。</p><pre><code>$testUrl = "http://127.0.0.1:18816"
+.\.venv\Scripts\python.exe backend/tests/performance/run_baseline.py --scenario prepare-search --base-url $testUrl --dataset-size 10000
+.\.venv\Scripts\python.exe backend/tests/performance/run_baseline.py --scenario search --base-url $testUrl --dataset-size 10000
+.\.venv\Scripts\python.exe backend/tests/performance/run_baseline.py --scenario qa --base-url $testUrl --dataset-size 10000
+</code></pre><h2>签收记录</h2><p>每个未通过或受阻项单独登记。修复后复测原步骤和上下游各一步。区分本机核心可用、公网成员可用、微信可用、迁移恢复可用、性能达标。全部适用项都有证据后再签收。</p><pre><code>版本 / 日期 / 环境 / 测试人 =
+通过数 / 失败数 / 受阻数 / 未测数 =
+用例编号 / 角色 / 输入 =
+预期 / 实际 / 复现频率 =
+脱敏截图或日志位置 =
+修复版本 / 复测结论 =
+仍未覆盖的环境与原因 =
+发布结论 / 签字 =
+</code></pre></main>
+<script>
+const byId=id=>document.getElementById(id)
+const items=Array.from(document.querySelectorAll('article'))
+const key='study-buddy.acceptance.1', meta=byId('meta'), filter=byId('filter')
+const states=['未测','通过','失败','受阻']
+const notice=()=>{byId('warn').textContent='当前浏览器不能保存进度，请在关闭前下载记录。'}
+function render(save=true){
+  const counts=[0,0,0,0], data={meta:meta.value}
+  for (const row of items){
+    const n=row.querySelector('select').selectedIndex
+    counts[n]++
+    row.dataset.state=n
+    row.hidden=filter.selectedIndex!==0 && n!==filter.selectedIndex-1
+    data[row.id]=[n,row.querySelector('input').value]
+  }
+  byId('count').textContent=items.length+' 项　'+states.map((s,i)=>s+' '+counts[i]).join('　')
+  byId('bar').max=items.length
+  byId('bar').value=items.length-counts[0]
+  if(save)try{localStorage.setItem(key,JSON.stringify(data))}catch{notice()}
+}
+function restore(data){
+  meta.value=data.meta||''
+  for(const row of items){
+    const [n,note]=data[row.id]||[0,'']
+    row.querySelector('select').selectedIndex=n
+    row.querySelector('input').value=note
+  }
+}
+try{restore(JSON.parse(localStorage.getItem(key)||'{}'))}catch{notice()}
+render(false)
+document.addEventListener('input',()=>render())
+document.addEventListener('change',()=>render())
+byId('print').onclick=()=>window.print()
+byId('download').onclick=()=>{
+  const rows=items.map(row=>[row.id, row.querySelector('select').value,row.querySelector('label').textContent,row.querySelector('input').value].join(' | '))
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob(['\uFEFF',meta.value,'\n',byId('count').textContent,'\n\n',rows.join('\n\n')],{type:'text/plain;charset=utf-8'}))
+  a.download='学习搭子-验收记录-'+new Date().toISOString().slice(0,10)+'.txt'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+byId('reset').onclick=()=>{
+  if(!confirm('将清空本轮全部结果和备注。请先下载记录。确定开始新一轮吗？'))return
+  restore({});filter.selectedIndex=0;render();window.scrollTo(0,0)
+}
+</script></body></html>

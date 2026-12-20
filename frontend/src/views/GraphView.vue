@@ -355,10 +355,10 @@ async function confirmRebuild() {
 </script>
 
 <template>
-  <main class="graph-page">
+  <div class="graph-page">
     <header class="page-heading">
       <h1>知识图谱</h1>
-      <p>查看概念之间的关系及对应原文证据</p>
+      <p>查看概念之间的关系及对应原文证据，管理员可编辑共享图谱并撤销或重做。</p>
     </header>
     <div class="graph-tools" role="search">
       <label>知识库
@@ -371,7 +371,7 @@ async function confirmRebuild() {
       <label>类型<input v-model="typeName" placeholder="多个用逗号分隔" /></label>
       <label>来源文档 ID<input v-model="sourceId" /></label>
       <label>最低度数<input v-model.number="minDegree" type="number" min="0" /></label>
-      <button type="button" @click="load">筛选</button>
+      <button type="button" class="primary" @click="load">筛选</button>
       <button type="button" @click="load">刷新图谱</button>
       <button type="button" @click="graphml">导出 GraphML</button>
       <button type="button" @click="png">导出 PNG</button>
@@ -486,44 +486,65 @@ async function confirmRebuild() {
         <button type="button" class="kb-primary" :disabled="busy" @click="confirmRebuild">确认重新抽取</button>
       </footer>
     </dialog>
-  </main>
+  </div>
 </template>
 
 <style scoped>
-.graph-page { max-width: 1500px; margin: auto; padding: 28px 24px; overflow-x: clip; }
-.page-heading p { margin-top: 8px; color: var(--subtle); }
-.graph-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 16px 0; }
-.graph-tools label { display: grid; gap: 4px; font-size: 13px; color: var(--subtle); min-width: 120px; }
+.graph-page { max-width: 1440px; margin: 0 auto; padding: 0; overflow-x: clip; display: grid; gap: 12px; min-width: 0; }
+.page-heading { margin-bottom: 0; }
+.graph-tools {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
+}
+.graph-tools label { display: grid; gap: 5px; font-size: 12px; font-weight: 500; color: var(--subtle); min-width: 112px; }
 .graph-tools input, .graph-tools select, .kb-dialog input, .kb-dialog select {
-  padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 6px; font: inherit; color: inherit;
-  background: var(--surface);
+  height: 38px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit;
+  font-size: 14px; color: var(--text); background: var(--surface);
 }
 .kb-dialog label { display: grid; gap: 6px; margin: 12px 0; font-size: 14px; }
 .graph-tools button, .node-summary button, .history button {
-  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 7px; padding: 8px 12px; cursor: pointer;
+  border: 1px solid var(--line-strong); background: var(--surface); border-radius: 8px; padding: 8px 12px;
+  cursor: pointer; font-size: 13px; color: var(--text); height: 38px; justify-content: center;
 }
+.graph-tools button:not(:disabled):hover, .node-summary button:not(:disabled):hover, .history button:not(:disabled):hover {
+  background: var(--action-soft); border-color: var(--chip-line); color: var(--action);
+}
+.graph-tools .primary { background: var(--action); border-color: var(--action); color: var(--on-action); font-weight: 600; }
+.graph-tools .primary:not(:disabled):hover { background: var(--action-hover); color: var(--on-action); }
 .graph-tools button:disabled { opacity: .55; cursor: default; }
-.graph-status { display: flex; flex-wrap: wrap; gap: 14px; color: var(--subtle); font-size: 13px; margin: 8px 0; }
+.graph-status { display: flex; flex-wrap: wrap; gap: 14px; color: var(--subtle); font-size: 13px; margin: 0 2px; }
 .graph-layout {
-  display: flex; width: 100%; margin-top: 10px; background: var(--surface);
-  border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+  display: flex; width: 100%; margin: 0; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+  box-shadow: 0 1px 2px var(--shadow);
 }
-.node-summary { margin-top: 18px; }
-.node-summary h2, .history h2 { font-size: 17px; margin-bottom: 10px; }
-.node-summary ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.node-summary {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
+}
+.node-summary h2, .history h2 { font-size: 16px; margin-bottom: 10px; }
+.node-summary ul {
+  display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0 4px 0 0; margin: 0;
+  max-height: 236px; overflow: auto;
+}
 .node-summary button {
   gap: 2px; max-width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere;
-  color: inherit;
+  color: var(--text); height: auto; font-size: 12.5px; border-color: var(--line); background: var(--surface-muted);
 }
+.node-summary button[aria-pressed="true"] { background: var(--action-soft); color: var(--action); border-color: var(--chip-line); font-weight: 600; }
 .node-summary mark { background: var(--mark-bg); border-radius: 3px; padding: 0 1px; }
-.admin-tools { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 20px; }
-.history { margin-top: 12px; color: var(--subtle); font-size: 14px; }
+.admin-tools { margin-top: 4px; }
+.history {
+  margin: 0; color: var(--subtle); font-size: 13px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
+}
+.history h2 { margin-bottom: 8px; }
 .history ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
 .impact { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: var(--surface-muted); }
 @media (max-width: 800px) {
-  .graph-page { padding: 16px; }
   .graph-layout { display: block; }
+  .graph-tools { padding: 12px; }
   .graph-tools label { min-width: 0; flex: 1 1 140px; }
   .node-summary button { width: 100%; }
+  .node-summary ul { max-height: 220px; }
 }
 </style>

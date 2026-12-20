@@ -81,8 +81,15 @@ async function load(restore: boolean) {
 }
 
 onMounted(async () => {
-  await load(true)
-  if (qa.documentId && qa.question.trim() && !qa.streaming) await qa.send(askScope())
+  const fromSearch = queryText('from_search') === '1'
+  const initialQuestion = queryText('q')
+  await load(!fromSearch)
+  if (loadError.value || qa.streaming) return
+  if (fromSearch) {
+    await router.replace({ path: '/qa', query: { kb_id: qa.libraryId, document_id: qa.documentId } })
+  } else if (qa.documentId && initialQuestion.trim() && qa.question === initialQuestion) {
+    await qa.send(askScope())
+  }
 })
 
 async function favoritePoint(key: string, source: QaSource) {
@@ -153,7 +160,10 @@ async function excerpt(mode: 'new' | 'append' | 'document', message: QaMessage) 
 
 <template>
   <div class="page qa-page">
-    <h1>知识问答</h1>
+    <div class="qa-head">
+      <h1>知识问答</h1>
+      <p>基于当前知识库检索资料并回答，回答中的来源片段与要点会一并保留。</p>
+    </div>
     <section class="sessions">
       <label>知识库
         <select :value="qa.libraryId" @change="chooseLibrary(($event.target as HTMLSelectElement).value)">
@@ -161,6 +171,10 @@ async function excerpt(mode: 'new' | 'append' | 'document', message: QaMessage) 
         </select>
       </label>
       <p class="scope">{{ scopeText }}</p>
+      <p v-if="qa.documentId">
+        限定资料：<RouterLink :to="'/reader/' + qa.documentId">查看原文</RouterLink>
+        <button type="button" :disabled="qa.streaming" @click="chooseLibrary(qa.libraryId)">取消限定</button>
+      </p>
       <label>渠道
         <select aria-label="渠道" :value="qa.channel" @change="chooseChannel(($event.target as HTMLSelectElement).value)">
           <option value="all">全部</option>
@@ -234,35 +248,60 @@ async function excerpt(mode: 'new' | 'append' | 'document', message: QaMessage) 
 
 <style scoped>
 .qa-page {
-  max-width: none; min-width: 0;
-  display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; align-items: start;
+  max-width: 1560px; margin: 0 auto; min-width: 0;
+  display: grid; grid-template-columns: minmax(0, 232px) minmax(0, 1fr); gap: 16px; align-items: start;
 }
-h1 { grid-column: 1 / -1; font-size: 28px; }
+.qa-head { grid-column: 1 / -1; margin-bottom: 2px; }
+.qa-head h1 { font-size: 26px; margin: 0; }
+.qa-head p { margin: 6px 0 0; color: var(--subtle); font-size: 14px; line-height: 1.7; }
 .sessions, .conversation, article, textarea, select, button, a { min-width: 0; max-width: 100%; }
 .sessions, article {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+  box-shadow: 0 1px 2px var(--shadow);
 }
-.sessions h2 { font-size: 14px; margin: 14px 0 8px; }
+.sessions { display: grid; gap: 10px; align-content: start; }
+.sessions h2 { font-size: 13px; color: var(--subtle); font-weight: 600; margin: 6px 0 0; }
 .channel-badge {
   font-size: 11px; color: var(--chip-text); background: var(--chip-bg);
-  border: 1px solid var(--chip-line); border-radius: 999px; padding: 1px 6px; margin-right: 4px;
+  border: 1px solid var(--chip-line); border-radius: 999px; padding: 1px 7px; margin-right: 4px;
+  flex: none;
 }
 .sessions ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
-.sessions button { width: 100%; justify-content: flex-start; overflow-wrap: anywhere; text-align: left; }
-label { display: grid; gap: 6px; color: var(--subtle); font-size: 13px; }
-select, textarea {
-  width: 100%; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 12px;
-  font: inherit; font-size: 14px; color: var(--text); background: var(--surface);
+.sessions button {
+  width: 100%; justify-content: flex-start; overflow-wrap: anywhere; text-align: left;
+  border-radius: 8px; padding: 8px 9px; color: var(--text-muted); font-size: 13px; gap: 4px;
 }
-textarea { resize: vertical; }
-.turn + .turn { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
-h2 { font-size: 16px; margin-bottom: 8px; overflow-wrap: anywhere; }
-.answer { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
-.hint { color: var(--subtle); font-size: 13px; margin-top: 8px; }
+.sessions button:hover { background: var(--surface-muted); color: var(--text); }
+.sessions button[aria-current="true"] { background: var(--action-soft); color: var(--action); font-weight: 600; }
+.sessions .scope { margin: 0; font-size: 12px; color: var(--subtle); line-height: 1.6; overflow-wrap: anywhere; }
+label { display: grid; gap: 6px; color: var(--subtle); font-size: 12px; font-weight: 500; }
+select, textarea {
+  width: 100%; border: 1px solid var(--line-strong); border-radius: 9px; padding: 9px 12px;
+  font: inherit; font-weight: 400; font-size: 14px; color: var(--text); background: var(--surface);
+}
+select { height: 38px; padding-top: 0; padding-bottom: 0; }
+textarea { resize: vertical; line-height: 1.6; }
+.conversation { display: grid; gap: 14px; }
+article { padding: 18px 20px; }
+article > p { color: var(--subtle); font-size: 14px; line-height: 1.7; }
+.turn + .turn { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line-soft); }
+h2 { font-size: 15px; margin-bottom: 8px; overflow-wrap: anywhere; line-height: 1.6; }
+.answer { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; color: var(--text); }
+.hint { color: var(--subtle); font-size: 12px; margin-top: 8px; }
 .actions, .exports { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.actions button, .exports a {
+  border: 1px solid var(--line); background: var(--surface-muted); border-radius: 8px;
+  padding: 5px 10px; font-size: 12px; color: var(--text-muted);
+}
+.actions button:not(:disabled):hover, .exports a:hover { background: var(--action-soft); color: var(--action); border-color: var(--chip-line); }
 .exports a { color: var(--action); }
-form { display: grid; gap: 10px; margin-top: 16px; }
-button[type=submit] { background: var(--action); color: var(--on-action); padding: 8px 16px; border-radius: 8px; }
+form { display: grid; gap: 10px; margin-top: 2px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+form .actions { margin-top: 0; }
+button[type=submit] {
+  background: var(--action); color: var(--on-action); padding: 8px 18px; border-radius: 9px;
+  font-weight: 600; border: 1px solid var(--action);
+}
+button[type=submit]:not(:disabled):hover { background: var(--action-hover); color: var(--on-action); }
 @media (max-width: 1023px) {
   .qa-page { grid-template-columns: minmax(0, 1fr); }
 }

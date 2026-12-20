@@ -64,20 +64,36 @@ onMounted(load)
 </template>
 
 <style scoped>
-h1 { font-size: 28px; margin-bottom: 8px; }
-.lead, .empty { color: var(--subtle); line-height: 1.7; margin-bottom: 18px; }
-.compose { display: flex; gap: 12px; align-items: end; margin-bottom: 22px; }
-label { display: grid; gap: 6px; flex: 1; font-size: 14px; font-weight: 600; }
-input {
-  height: 40px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 0 12px; font: inherit; font-weight: 400;
+.note-page { display: grid; gap: 14px; min-width: 0; }
+h1 { font-size: 26px; margin: 0; }
+.lead, .empty { color: var(--subtle); line-height: 1.7; margin: 0; font-size: 14px; }
+.empty {
+  background: var(--surface); border: 1px dashed var(--line-strong); border-radius: 14px;
+  padding: 28px 20px; text-align: center;
 }
-.note-list { list-style: none; padding: 0; margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.compose {
+  display: flex; gap: 12px; align-items: end; margin: 0; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: 0 1px 2px var(--shadow);
+}
+label { display: grid; gap: 6px; flex: 1; font-size: 12px; font-weight: 600; color: var(--text-muted); min-width: 0; }
+input {
+  height: 40px; border: 1px solid var(--line-strong); border-radius: 9px; padding: 0 12px; font: inherit;
+  font-weight: 400; font-size: 14px; color: var(--text); background: var(--surface); min-width: 0;
+}
+.compose .kb-primary { height: 40px; padding: 0 16px; border-radius: 9px; font-size: 14px; }
+.note-list {
+  list-style: none; padding: 0; margin: 0; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; overflow: hidden; box-shadow: 0 1px 2px var(--shadow);
+}
 .note-list li { display: flex; align-items: center; gap: 12px; padding: 0 16px; }
-.note-list li + li { border-top: 1px solid var(--line); }
-.note-list a { flex: 1; min-height: 48px; gap: 8px; }
-.note-list span { color: var(--subtle); font-size: 13px; }
+.note-list li:hover { background: var(--surface-muted); }
+.note-list li + li { border-top: 1px solid var(--line-soft); }
+.note-list a { flex: 1; min-height: 52px; gap: 9px; min-width: 0; color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
+.note-list a:hover { color: var(--action); }
+.note-list a svg { color: var(--action); }
+.note-list span { color: var(--subtle); font-size: 12px; background: var(--surface-muted); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
 @media (max-width: 768px) {
   .note-page { overflow-x: clip; }
-  .compose { flex-direction: column; align-items: stretch; }
+  .compose { flex-direction: column; align-items: stretch; padding: 12px; }
 }
 </style>

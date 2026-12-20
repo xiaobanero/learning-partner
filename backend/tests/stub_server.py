@@ -219,14 +219,22 @@ async def complete(body: dict):
 
 @app.post("/v1/embeddings")
 async def embed(body: dict):
-    return {"data": [{"embedding": [0.25, 0.75, 0.5]} for _ in body["input"]]}
+    return {"data": [
+        {"embedding": [-0.25, -0.75, -0.5] if _off_topic(text) else [0.25, 0.75, 0.5]}
+        for text in body["input"]
+    ]}
+
+
+def _off_topic(text: str) -> bool:
+    # Exercise both sides of the relevance threshold with the synthetic calibration set.
+    return text.startswith(("蓝鲸项目采用", "植物通过光合作用", "银杏阅览室位于", "英语句子通常"))
 
 
 @app.post("/v1/rerank")
 async def rerank(body: dict):
     return {
         "results": [
-            {"index": i, "relevance_score": 0.8 if i == 0 else 0.2}
+            {"index": i, "relevance_score": 0.8 if i == 0 and not _off_topic(body["documents"][i]) else 0.2}
             for i, _ in enumerate(body["documents"])
         ]
     }

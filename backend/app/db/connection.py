@@ -27,6 +27,7 @@ MIGRATIONS = (
     "0017_paths.sql",
     "0018_backup.sql",
     "0019_wechat.sql",
+    "0020_search_history.sql",
 )
 
 

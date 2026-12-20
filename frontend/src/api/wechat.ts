@@ -28,6 +28,12 @@ export interface WechatAllow {
   last_seen_at?: string | null
 }
 
+export interface WechatAccount {
+  id: string
+  username: string
+  role: string
+}
+
 export interface WechatSettings {
   default_kb_id: string | null
   max_chunks: number
@@ -56,6 +62,7 @@ export interface WechatRecord {
 export const getWechatStatus = () => api<WechatStatus>('/api/v1/wechat/status')
 export const startWechatLogin = () => api<WechatStatus>('/api/v1/wechat/login', 'POST', {})
 export const logoutWechat = () => api<WechatStatus>('/api/v1/wechat/logout', 'POST', {})
+export const listWechatAccounts = () => api<WechatAccount[]>('/api/v1/wechat/accounts')
 export const listWechatAllow = () => api<WechatAllow[]>('/api/v1/wechat/allow')
 export const addWechatAllow = (body: {
   user_id: string

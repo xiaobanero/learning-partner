@@ -95,7 +95,7 @@ def client(app):
         }).is_success
         assert opened.put("/api/v1/settings", json={"embedding": {
             "base_url": "https://local.test/v1", "model": "alpha", "api_key": "sk-private"
-        }}).is_success
+        }, "llm": {"base_url": "https://chat.test/v1", "model": "chat", "api_key": "mock-chat-key"}}).is_success
         yield opened
 
 
@@ -133,6 +133,19 @@ def payload(response):
     assert isinstance(body["data"]["retrieval_ms"], (int, float))
     assert body["data"]["embedding_mode"] in {"stub", "real"}
     return body["data"]
+
+
+def test_recent_search_restores_filters_deduplicates_and_can_be_removed(client):
+    kb = library(client)
+    url = "/api/v1/search/history"
+    body = {"q": "查询词", "kb_ids": [kb["id"]], "doc_type": "pdf", "date_range": {"start": "2020-01-01"}}
+    for _ in range(2):
+        assert client.post("/api/v1/search", json=body).is_success
+    assert not client.post("/api/v1/search", json={"q": ""}).is_success
+    items = client.get(url).json()["data"]
+    assert len(items) == 1 and items[0]["filters"] == body and items[0]["hit_count"] == 0
+    assert client.delete(url + "/" + items[0]["id"]).is_success
+    assert client.get(url).json()["data"] == []
 
 
 def test_blank_query_is_rejected_without_embedding(client):
@@ -393,6 +406,15 @@ def test_member_cannot_read_hidden_libraries_or_other_personal_partitions(monkey
         omitted_blob = json.dumps(omitted, ensure_ascii=False)
         assert "共享弱命中" in omitted_blob
         assert "机密库正文" not in omitted_blob
+        assert search(opened, "甲独有词", headers=guard(opened), kb_ids=[shared["id"]]).is_success
+        history = "/api/v1/search/history"
+        own = opened.get(history, headers=guard(opened)).json()["data"]
+        assert len(own) == 2 and own[0]["filters"]["q"] == "甲独有词"
+        opened.cookies.set("sb_session", cookie_b)
+        assert opened.get(history, headers=guard(opened)).json()["data"] == []
+        opened.delete(history + "/" + own[0]["id"], headers=guard(opened))
+        opened.cookies.set("sb_session", cookie_a)
+        assert opened.get(history, headers=guard(opened)).json()["data"] == own
         login(opened)
         with tracking_paths(monkeypatch, member_b["id"]) as admin_paths:
             admin = payload(search(opened, "检索探针", headers=guard(opened)))

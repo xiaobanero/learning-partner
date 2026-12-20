@@ -171,7 +171,7 @@ defineExpose({
 .graph-legend {
   display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
   list-style: none; margin: 0; padding: 8px 12px 10px; border-top: 1px solid var(--line);
-  color: var(--text-muted); font-size: 12px;
+  color: var(--text-muted); font-size: 12px; max-height: 92px; overflow: auto;
 }
 .graph-legend li { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .legend-swatch {

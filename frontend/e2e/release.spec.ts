@@ -89,24 +89,23 @@ test.beforeAll(async ({ request }) => {
     data: { embedding: model, llm: model, rerank: model },
   })
   expect(saved.ok()).toBeTruthy()
-  const samples = ['fit', 'holdout'].flatMap(split =>
-    [1, 2, 3].map(number => ({
-      query: `${split}-${number}`,
-      text: `样本${split}${number}`,
-      split,
-      label: 1,
-    })),
-  )
-  const calibrated = await request.post('/api/v1/qa/calibration', {
-    data: { kind: 'rerank', semantics: 'probability', samples },
-  })
-  expect(calibrated.ok()).toBeTruthy()
-  expect((await calibrated.json()).data.validated).toBe(true)
   runSeed()
   runSeed()
 })
 
 test('seed, full learning flow, theme and keyboard across viewports work', async ({ page }) => {
+  await page.goto('/settings')
+  await page.getByRole('button', { name: '检索', exact: true }).click()
+  await page.getByLabel('相关度阈值').fill('0.4')
+  await expect(page.getByRole('button', { name: '校准向量评分' })).toBeDisabled()
+  await page.reload()
+  await page.getByRole('button', { name: '检索', exact: true }).click()
+  for (const name of ['向量', '重排']) {
+    const completed = page.waitForResponse(r => r.url().endsWith('/qa/calibration') && r.request().method() === 'POST')
+    await page.getByRole('button', { name: '校准' + name + '评分' }).click()
+    expect((await (await completed).json()).data.validated).toBe(true)
+    await expect(page.locator('main')).toContainText(name + '评分已验证')
+  }
   const onboarding = await (await page.request.get('/api/v1/onboarding')).json()
   expect(onboarding.data.sample).toMatchObject({ document_count: 3, question_count: 20 })
   const seededPaths = await (await page.request.get('/api/v1/paths')).json()
